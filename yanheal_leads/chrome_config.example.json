@@ -17,16 +17,18 @@
       "refractory manufacturer"
     ],
     "priorityCountries": [
-      "UAE",
-      "Saudi Arabia",
-      "Turkey",
-      "India",
-      "Vietnam",
+      "Russia",
       "Indonesia",
-      "Malaysia",
-      "Thailand",
-      "Egypt",
-      "South Africa"
+      "India"
+    ],
+    "secondaryCountries": [
+      "UAE",
+      "Germany",
+      "Italy",
+      "Poland",
+      "Netherlands",
+      "Spain",
+      "France"
     ]
   },
   "chrome": {
@@ -34,12 +36,14 @@
     "channel": "chrome"
   },
   "search": {
-    "maxQueries": 24,
+    "maxQueries": 30,
     "resultsPerQuery": 6,
     "extraTerms": [
       "supplier",
       "exporter",
-      "chemical distributor"
+      "chemical distributor",
+      "procurement",
+      "purchasing"
     ]
   },
   "report": {

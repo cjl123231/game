@@ -1,0 +1,53 @@
+{
+  "product": {
+    "name": "Silicate Microspheres",
+    "aliases": [
+      "hollow silicate microspheres",
+      "ceramic microspheres",
+      "lightweight filler microspheres",
+      "thermal insulation filler"
+    ],
+    "customerTypes": [
+      "distributor",
+      "importer",
+      "wholesaler",
+      "raw material supplier",
+      "coatings manufacturer",
+      "construction chemicals manufacturer",
+      "refractory manufacturer"
+    ],
+    "priorityCountries": [
+      "Russia",
+      "Indonesia",
+      "India"
+    ],
+    "secondaryCountries": [
+      "UAE",
+      "Germany",
+      "Italy",
+      "Poland",
+      "Netherlands",
+      "Spain",
+      "France"
+    ]
+  },
+  "chrome": {
+    "headless": true,
+    "channel": "chrome"
+  },
+  "search": {
+    "maxQueries": 30,
+    "resultsPerQuery": 6,
+    "extraTerms": [
+      "supplier",
+      "exporter",
+      "chemical distributor",
+      "procurement",
+      "purchasing"
+    ]
+  },
+  "report": {
+    "minScore": 45,
+    "outputDir": "output"
+  }
+}

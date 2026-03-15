@@ -63,16 +63,24 @@ async function main() {
 function buildQueries(cfg) {
   const aliases = [cfg.product.name, ...(cfg.product.aliases || [])];
   const customerTypes = cfg.product.customerTypes || [];
-  const countries = cfg.product.priorityCountries || [];
+  const countries = [
+    ...(cfg.product.priorityCountries || []),
+    ...(cfg.product.secondaryCountries || []),
+  ];
   const extraTerms = cfg.search?.extraTerms || ['supplier', 'exporter', 'chemical distributor'];
+  const procurementTerms = ['procurement', 'purchasing', 'buyer', 'sourcing'];
   const queries = [];
   for (const alias of aliases.slice(0, 4)) {
     for (const type of customerTypes.slice(0, 5)) queries.push(`${alias} ${type}`);
-    for (const term of extraTerms.slice(0, 3)) queries.push(`${alias} ${term}`);
+    for (const term of extraTerms.slice(0, 5)) queries.push(`${alias} ${term}`);
     for (const country of countries.slice(0, 10)) {
       queries.push(`${alias} distributor ${country}`);
       queries.push(`${alias} importer ${country}`);
       queries.push(`${alias} supplier ${country}`);
+      queries.push(`${alias} raw material supplier ${country}`);
+      for (const p of procurementTerms.slice(0, 2)) {
+        queries.push(`${alias} ${p} ${country}`);
+      }
     }
   }
   return [...new Set(queries)];
@@ -177,7 +185,7 @@ async function findContactPage(page, baseUrl) {
     for (const a of els) {
       const text = (a.textContent || '').trim().toLowerCase();
       const href = a.getAttribute('href') || '';
-      if (['contact', 'about', 'sales', 'company'].some((k) => text.includes(k) || href.toLowerCase().includes(k))) {
+      if (['contact', 'about', 'sales', 'company', 'procurement', 'purchase', 'purchasing', 'sourcing'].some((k) => text.includes(k) || href.toLowerCase().includes(k))) {
         return a.href || href;
       }
     }
@@ -198,13 +206,14 @@ function extractLead({ html, query, url, title, cfg, today, contactPage, mergedT
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .slice(0, 40000);
-  const email = match(text, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const lower = text.toLowerCase();
+  const emails = allMatches(text, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi);
+  const preferredEmail = pickBestEmail(emails);
   const phone = match(text, /\+?\d[\d\s()\-]{7,}\d/);
   const linkedin = match(mergedText || html, /https?:\/\/[^"'\s>]*linkedin\.com[^"'\s>]*/i);
   const whatsapp = match(mergedText || html, /https?:\/\/[^"'\s>]*(wa\.me|whatsapp)[^"'\s>]*/i);
-  const lower = text.toLowerCase();
-  const country = (cfg.product.priorityCountries || []).find((c) => query.toLowerCase().includes(c.toLowerCase())) || '';
-  const customerType = detect(lower, ['distributor', 'importer', 'wholesaler', 'manufacturer', 'supplier', 'exporter']) || 'unknown';
+  const country = detectCountry(query, cfg);
+  const customerType = detect(lower, ['distributor', 'importer', 'wholesaler', 'manufacturer', 'supplier', 'exporter', 'trading company']) || 'unknown';
   const industry = detect(lower, ['coatings', 'construction chemicals', 'refractory', 'composite materials', 'plastics', 'adhesives', 'mortar', 'insulation', 'chemical']) || 'unknown';
   let score = 0;
   const reasons = [];
@@ -216,16 +225,20 @@ function extractLead({ html, query, url, title, cfg, today, contactPage, mergedT
   if (/(distributor|importer|wholesaler|manufacturer|supplier|exporter|trading company)/i.test(lower)) {
     score += 18; reasons.push('客户类型明确');
   }
-  if (email && phone) {
+  if (isProcurementEmail(preferredEmail)) {
+    score += 18; reasons.push('采购/采购负责人邮箱');
+  } else if (preferredEmail && phone) {
     score += 20; reasons.push('联系方式较完整');
-  } else if (email || phone || linkedin || contactPage) {
+  } else if (preferredEmail || phone || linkedin || contactPage) {
     score += 12; reasons.push('有可用联系方式');
   }
   if (contactPage) {
     score += 8; reasons.push('发现联系页');
   }
-  if (country) {
-    score += 10; reasons.push('目标国家');
+  if ((cfg.product.priorityCountries || []).includes(country)) {
+    score += 15; reasons.push('第一目标国家');
+  } else if ((cfg.product.secondaryCountries || []).includes(country)) {
+    score += 8; reasons.push('第二目标国家');
   }
   if (/(filler|microsphere|microspheres|insulation|refractory|coating raw material|ceramic|silicate)/i.test(lower)) {
     score += 10; reasons.push('页面关键词匹配');
@@ -240,7 +253,7 @@ function extractLead({ html, query, url, title, cfg, today, contactPage, mergedT
     city: '',
     customer_type: customerType,
     industry,
-    email: email || '',
+    email: preferredEmail || '',
     phone: phone || '',
     whatsapp: whatsapp || '',
     linkedin: linkedin || '',
@@ -250,6 +263,37 @@ function extractLead({ html, query, url, title, cfg, today, contactPage, mergedT
     reason: reasons.join('；') || '基础匹配',
     status: 'new',
   };
+}
+
+function detectCountry(query, cfg) {
+  const countries = [
+    ...(cfg.product.priorityCountries || []),
+    ...(cfg.product.secondaryCountries || []),
+  ];
+  return countries.find((c) => query.toLowerCase().includes(c.toLowerCase())) || '';
+}
+
+function allMatches(text, re) {
+  return [...new Set((text.match(re) || []).map((x) => x.trim()))];
+}
+
+function pickBestEmail(emails) {
+  const ordered = [...emails].sort((a, b) => scoreEmail(b) - scoreEmail(a));
+  return ordered[0] || '';
+}
+
+function scoreEmail(email) {
+  const e = (email || '').toLowerCase();
+  let score = 0;
+  if (/procurement|purchase|purchasing|buyer|buying|sourcing/.test(e)) score += 100;
+  if (/sales|export|import/.test(e)) score += 40;
+  if (/info|contact|office/.test(e)) score += 20;
+  if (/(gmail|hotmail|outlook|yahoo)\./.test(e)) score -= 20;
+  return score;
+}
+
+function isProcurementEmail(email) {
+  return /procurement|purchase|purchasing|buyer|buying|sourcing/i.test(email || '');
 }
 
 function cleanupCompany(title, url) {
