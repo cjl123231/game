@@ -16,6 +16,17 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/health') {
     return send(res, 200, { ok: true, service: 'chrome-runner' });
   }
+  if (req.method === 'GET' && req.url === '/latest') {
+    const today = new Date().toISOString().slice(0, 10);
+    const leadPath = path.join(ROOT, 'output', `chrome_leads_${today}.json`);
+    if (!fs.existsSync(leadPath)) return send(res, 200, { ok: true, date: today, leads: [] });
+    try {
+      const leads = JSON.parse(fs.readFileSync(leadPath, 'utf8'));
+      return send(res, 200, { ok: true, date: today, leads });
+    } catch (e) {
+      return send(res, 500, { ok: false, error: String(e) });
+    }
+  }
   if (req.method === 'POST' && req.url === '/run') {
     const cfg = path.join(ROOT, 'chrome_config.json');
     const example = path.join(ROOT, 'chrome_config.example.json');

@@ -1,0 +1,41 @@
+{
+  "name": "n8n HTTP Mail Test",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "jsonOutput": "={\n  \"to\": \"158342790@qq.com\",\n  \"subject\": \"n8n HTTP Mail Test\",\n  \"text\": \"This test email is sent via n8n -> HTTP -> local mailer service.\"\n}"
+      },
+      "name": "Build Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8788/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {"timeout": 120000}
+      },
+      "name": "Send Via Local Mailer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {"main": [[{ "node": "Build Payload", "type": "main", "index": 0 }]]},
+    "Build Payload": {"main": [[{ "node": "Send Via Local Mailer", "type": "main", "index": 0 }]]}
+  },
+  "settings": {"executionOrder": "v1"},
+  "active": false
+}

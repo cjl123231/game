@@ -1,0 +1,53 @@
+{
+  "name": "Yanheal Report Via API - Working",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8787/latest",
+        "options": {"timeout": 120000}
+      },
+      "name": "Get Latest Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = $json.date || new Date().toISOString().slice(0,10);\nconst leads = Array.isArray($json.leads) ? $json.leads : [];\nconst top = leads.slice(0, 10);\nconst lines = top.map((l, i) => `${i+1}. ${l.company_name} | ${l.country || 'N/A'} | ${l.email || 'no public email'} | ${l.phone || 'no phone'} | ${l.website || ''}`).join('\\n');\nreturn [{ json: { to: '158342790@qq.com', subject: `[Yanheal API Report] ${today}`, text: `Hi,\\n\\n这是通过 n8n + 本地 API 生成的采购联系人日报。\\n\\n日期：${today}\\n线索数量：${leads.length}\\n\\nLeads:\\n${lines || '今天暂无线索'}\\n\\nRegards,\\nAuto Lead Finder` } }];"
+      },
+      "name": "Build Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8788/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {"timeout": 120000}
+      },
+      "name": "Send Via Local Mailer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1080, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {"main": [[{ "node": "Get Latest Leads", "type": "main", "index": 0 }]]},
+    "Get Latest Leads": {"main": [[{ "node": "Build Payload", "type": "main", "index": 0 }]]},
+    "Build Payload": {"main": [[{ "node": "Send Via Local Mailer", "type": "main", "index": 0 }]]}
+  },
+  "settings": {"executionOrder": "v1"},
+  "active": false
+}

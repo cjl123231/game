@@ -2,6 +2,29 @@
 const fs = require('fs');
 const path = require('path');
 
+const PROCUREMENT_TITLES = [
+  'procurement manager',
+  'purchasing manager',
+  'purchase manager',
+  'strategic buyer',
+  'buyer',
+  'sourcing manager',
+  'supply chain manager',
+  'vendor development manager',
+];
+const TECHNICAL_TITLES = [
+  'technical manager',
+  'r&d manager',
+  'research and development manager',
+  'application engineer',
+  'formulation chemist',
+  'materials engineer',
+  'process engineer',
+  'technical sales manager',
+  'lab manager',
+  'technical support',
+];
+
 async function main() {
   let chromium;
   try {
@@ -37,7 +60,7 @@ async function main() {
       const pageData = await fetchPageData(context, result.url);
       if (!pageData.html) continue;
       if (isBadResult(result.url, pageData.html)) continue;
-      const lead = extractLead({
+      const contacts = extractContacts({
         html: pageData.html,
         query,
         url: result.url,
@@ -47,7 +70,9 @@ async function main() {
         contactPage: pageData.contactPage,
         mergedText: pageData.mergedText,
       });
-      if (lead.score >= (cfg.report?.minScore || 45)) leads.push(lead);
+      for (const contact of contacts) {
+        if (contact.score >= (cfg.report?.minScore || 45)) leads.push(contact);
+      }
     }
   }
 
@@ -68,7 +93,7 @@ function buildQueries(cfg) {
     ...(cfg.product.secondaryCountries || []),
   ];
   const extraTerms = cfg.search?.extraTerms || ['supplier', 'exporter', 'chemical distributor'];
-  const procurementTerms = ['procurement', 'purchasing', 'buyer', 'sourcing'];
+  const roleTerms = ['procurement', 'purchasing', 'buyer', 'sourcing', 'technical', 'application engineer', 'r&d'];
   const queries = [];
   for (const alias of aliases.slice(0, 4)) {
     for (const type of customerTypes.slice(0, 5)) queries.push(`${alias} ${type}`);
@@ -78,8 +103,8 @@ function buildQueries(cfg) {
       queries.push(`${alias} importer ${country}`);
       queries.push(`${alias} supplier ${country}`);
       queries.push(`${alias} raw material supplier ${country}`);
-      for (const p of procurementTerms.slice(0, 2)) {
-        queries.push(`${alias} ${p} ${country}`);
+      for (const role of roleTerms.slice(0, 5)) {
+        queries.push(`${alias} ${role} ${country}`);
       }
     }
   }
@@ -114,18 +139,8 @@ async function googleSearch(page, query, limit) {
 
 function isIgnoredUrl(url) {
   return [
-    'google.com',
-    'youtube.com',
-    'translate.google',
-    'facebook.com',
-    'instagram.com',
-    'twitter.com',
-    'x.com',
-    'pinterest.com',
-    'alibaba.com',
-    'made-in-china.com',
-    'globalsources.com',
-    'wikipedia.org',
+    'google.com', 'youtube.com', 'translate.google', 'facebook.com', 'instagram.com', 'twitter.com', 'x.com',
+    'pinterest.com', 'alibaba.com', 'made-in-china.com', 'globalsources.com', 'wikipedia.org',
   ].some((s) => url.includes(s));
 }
 
@@ -185,7 +200,7 @@ async function findContactPage(page, baseUrl) {
     for (const a of els) {
       const text = (a.textContent || '').trim().toLowerCase();
       const href = a.getAttribute('href') || '';
-      if (['contact', 'about', 'sales', 'company', 'procurement', 'purchase', 'purchasing', 'sourcing'].some((k) => text.includes(k) || href.toLowerCase().includes(k))) {
+      if (['contact', 'about', 'sales', 'company', 'procurement', 'purchase', 'purchasing', 'sourcing', 'technical', 'r&d', 'application', 'lab'].some((k) => text.includes(k) || href.toLowerCase().includes(k))) {
         return a.href || href;
       }
     }
@@ -199,22 +214,59 @@ async function findContactPage(page, baseUrl) {
   }
 }
 
-function extractLead({ html, query, url, title, cfg, today, contactPage, mergedText }) {
+function extractContacts({ html, query, url, title, cfg, today, contactPage, mergedText }) {
   const text = (mergedText || html)
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
-    .slice(0, 40000);
+    .slice(0, 50000);
   const lower = text.toLowerCase();
   const emails = allMatches(text, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi);
-  const preferredEmail = pickBestEmail(emails);
   const phone = match(text, /\+?\d[\d\s()\-]{7,}\d/);
   const linkedin = match(mergedText || html, /https?:\/\/[^"'\s>]*linkedin\.com[^"'\s>]*/i);
   const whatsapp = match(mergedText || html, /https?:\/\/[^"'\s>]*(wa\.me|whatsapp)[^"'\s>]*/i);
   const country = detectCountry(query, cfg);
   const customerType = detect(lower, ['distributor', 'importer', 'wholesaler', 'manufacturer', 'supplier', 'exporter', 'trading company']) || 'unknown';
   const industry = detect(lower, ['coatings', 'construction chemicals', 'refractory', 'composite materials', 'plastics', 'adhesives', 'mortar', 'insulation', 'chemical']) || 'unknown';
+  const companyName = cleanupCompany(title, url);
+
+  const contacts = [];
+  const procurementEmail = pickBestEmail(emails, 'procurement');
+  const technicalEmail = pickBestEmail(emails, 'technical');
+  const fallbackEmail = pickBestEmail(emails, 'general');
+
+  if (procurementEmail || /(procurement|purchasing|buyer|sourcing|supply chain|vendor)/i.test(lower)) {
+    contacts.push(buildContact({
+      type: 'procurement',
+      email: procurementEmail || fallbackEmail,
+      titleHint: detectTitle(lower, PROCUREMENT_TITLES),
+      query, url, cfg, today, contactPage, country, customerType, industry, companyName, phone, linkedin, whatsapp, lower,
+    }));
+  }
+
+  if (technicalEmail || /(technical|r&d|research and development|application engineer|formulation|lab manager|technical support|materials engineer)/i.test(lower)) {
+    contacts.push(buildContact({
+      type: 'technical',
+      email: technicalEmail || fallbackEmail,
+      titleHint: detectTitle(lower, TECHNICAL_TITLES),
+      query, url, cfg, today, contactPage, country, customerType, industry, companyName, phone, linkedin, whatsapp, lower,
+    }));
+  }
+
+  if (contacts.length === 0 && fallbackEmail) {
+    contacts.push(buildContact({
+      type: 'general',
+      email: fallbackEmail,
+      titleHint: '',
+      query, url, cfg, today, contactPage, country, customerType, industry, companyName, phone, linkedin, whatsapp, lower,
+    }));
+  }
+
+  return contacts.filter(Boolean);
+}
+
+function buildContact({ type, email, titleHint, query, url, cfg, today, contactPage, country, customerType, industry, companyName, phone, linkedin, whatsapp, lower }) {
   let score = 0;
   const reasons = [];
   if (/(coating|construction|refractory|composite|insulation|building material|adhesive|mortar)/i.test(lower)) {
@@ -225,12 +277,22 @@ function extractLead({ html, query, url, title, cfg, today, contactPage, mergedT
   if (/(distributor|importer|wholesaler|manufacturer|supplier|exporter|trading company)/i.test(lower)) {
     score += 18; reasons.push('客户类型明确');
   }
-  if (isProcurementEmail(preferredEmail)) {
-    score += 18; reasons.push('采购/采购负责人邮箱');
-  } else if (preferredEmail && phone) {
-    score += 20; reasons.push('联系方式较完整');
-  } else if (preferredEmail || phone || linkedin || contactPage) {
-    score += 12; reasons.push('有可用联系方式');
+  if (type === 'procurement') {
+    score += 22; reasons.push('采购联系人');
+    if (isProcurementEmail(email)) { score += 20; reasons.push('采购邮箱'); }
+  } else if (type === 'technical') {
+    score += 20; reasons.push('技术联系人');
+    if (isTechnicalEmail(email)) { score += 18; reasons.push('技术邮箱'); }
+  } else if (email) {
+    score += 8; reasons.push('通用联系人');
+  }
+  if (email && phone) {
+    score += 15; reasons.push('联系方式较完整');
+  } else if (email || phone || linkedin || contactPage) {
+    score += 10; reasons.push('有可用联系方式');
+  }
+  if (titleHint) {
+    score += 12; reasons.push('识别到职位');
   }
   if (contactPage) {
     score += 8; reasons.push('发现联系页');
@@ -247,13 +309,17 @@ function extractLead({ html, query, url, title, cfg, today, contactPage, mergedT
     date: today,
     product: cfg.product.name,
     keyword: query,
-    company_name: cleanupCompany(title, url),
+    company_name: companyName,
+    contact_name: '',
+    title: titleHint || '',
+    department: type,
+    contact_type: type,
     website: url,
     country,
     city: '',
     customer_type: customerType,
     industry,
-    email: preferredEmail || '',
+    email: email || '',
     phone: phone || '',
     whatsapp: whatsapp || '',
     linkedin: linkedin || '',
@@ -263,6 +329,10 @@ function extractLead({ html, query, url, title, cfg, today, contactPage, mergedT
     reason: reasons.join('；') || '基础匹配',
     status: 'new',
   };
+}
+
+function detectTitle(text, titles) {
+  return titles.find((t) => text.includes(t)) || '';
 }
 
 function detectCountry(query, cfg) {
@@ -277,23 +347,29 @@ function allMatches(text, re) {
   return [...new Set((text.match(re) || []).map((x) => x.trim()))];
 }
 
-function pickBestEmail(emails) {
-  const ordered = [...emails].sort((a, b) => scoreEmail(b) - scoreEmail(a));
-  return ordered[0] || '';
+function pickBestEmail(emails, mode = 'general') {
+  const scored = [...emails].map((email) => ({ email, score: scoreEmail(email, mode) })).sort((a, b) => b.score - a.score);
+  return scored[0]?.email || '';
 }
 
-function scoreEmail(email) {
+function scoreEmail(email, mode = 'general') {
   const e = (email || '').toLowerCase();
   let score = 0;
-  if (/procurement|purchase|purchasing|buyer|buying|sourcing/.test(e)) score += 100;
+  if (/procurement|purchase|purchasing|buyer|buying|sourcing|vendor|supplychain/.test(e)) score += 100;
+  if (/technical|rd@|r&d|lab|application|engineer|formulation|qc|qa/.test(e)) score += 90;
   if (/sales|export|import/.test(e)) score += 40;
   if (/info|contact|office/.test(e)) score += 20;
   if (/(gmail|hotmail|outlook|yahoo)\./.test(e)) score -= 20;
+  if (mode === 'procurement' && !isProcurementEmail(e)) score -= 50;
+  if (mode === 'technical' && !isTechnicalEmail(e)) score -= 50;
   return score;
 }
 
 function isProcurementEmail(email) {
-  return /procurement|purchase|purchasing|buyer|buying|sourcing/i.test(email || '');
+  return /procurement|purchase|purchasing|buyer|buying|sourcing|vendor|supplychain/i.test(email || '');
+}
+function isTechnicalEmail(email) {
+  return /technical|rd@|r&d|lab|application|engineer|formulation|qc|qa/i.test(email || '');
 }
 
 function cleanupCompany(title, url) {
@@ -314,7 +390,7 @@ function detect(text, words) { return words.find((w) => text.includes(w)); }
 function dedupe(leads) {
   const best = new Map();
   for (const lead of leads) {
-    const key = lead.website || lead.company_name;
+    const key = `${lead.website}|${lead.contact_type}|${lead.email || ''}`;
     if (!best.has(key) || best.get(key).score < lead.score) best.set(key, lead);
   }
   return [...best.values()].sort((a, b) => b.score - a.score);

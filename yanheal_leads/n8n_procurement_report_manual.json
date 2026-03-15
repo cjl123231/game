@@ -1,0 +1,64 @@
+{
+  "name": "Yanheal Procurement Report - Working",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8787/run",
+        "sendBody": false,
+        "options": {"timeout": 600000}
+      },
+      "name": "Run Chrome Lead Finder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\nconst today = new Date().toISOString().slice(0,10);\nconst p = path.join('/Users/vic/.openclaw/workspace/yanheal_leads/output', `chrome_leads_${today}.json`);\nconst leads = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : [];\nreturn [{ json: { today, leads } }];"
+      },
+      "name": "Load Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [780, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = $json.today;\nconst leads = Array.isArray($json.leads) ? $json.leads : [];\nconst top = leads.slice(0, 10);\nconst lines = top.map((l, i) => `${i+1}. ${l.company_name} | ${l.country || 'N/A'} | ${l.email || 'no public email'} | ${l.phone || 'no phone'} | ${l.website || ''}`).join('\\n');\nreturn [{ json: { to: '158342790@qq.com', subject: `[Yanheal Procurement Report] ${today}`, text: `Hi,\\n\\n这是当前采购联系人导向的客户日报。\\n\\n日期：${today}\\n线索数量：${leads.length}\\n\\nLeads:\\n${lines || '今天暂无新增线索'}\\n\\nRegards,\\nAuto Lead Finder` } }];"
+      },
+      "name": "Build Mail Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1040, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8788/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {"timeout": 120000}
+      },
+      "name": "Send Via Local Mailer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {"main": [[{ "node": "Run Chrome Lead Finder", "type": "main", "index": 0 }]]},
+    "Run Chrome Lead Finder": {"main": [[{ "node": "Load Leads", "type": "main", "index": 0 }]]},
+    "Load Leads": {"main": [[{ "node": "Build Mail Payload", "type": "main", "index": 0 }]]},
+    "Build Mail Payload": {"main": [[{ "node": "Send Via Local Mailer", "type": "main", "index": 0 }]]}
+  },
+  "settings": {"executionOrder": "v1"},
+  "active": false
+}
