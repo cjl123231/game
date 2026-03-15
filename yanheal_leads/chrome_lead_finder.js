@@ -34,10 +34,20 @@ async function main() {
   for (const query of queries) {
     const results = await googleSearch(page, query, cfg.search?.resultsPerQuery || 5);
     for (const result of results) {
-      const html = await fetchHtml(context, result.url);
-      if (!html) continue;
-      const lead = extractLead({ html, query, url: result.url, title: result.title, cfg, today });
-      if (lead.score >= (cfg.report?.minScore || 60)) leads.push(lead);
+      const pageData = await fetchPageData(context, result.url);
+      if (!pageData.html) continue;
+      if (isBadResult(result.url, pageData.html)) continue;
+      const lead = extractLead({
+        html: pageData.html,
+        query,
+        url: result.url,
+        title: result.title,
+        cfg,
+        today,
+        contactPage: pageData.contactPage,
+        mergedText: pageData.mergedText,
+      });
+      if (lead.score >= (cfg.report?.minScore || 45)) leads.push(lead);
     }
   }
 
@@ -54,12 +64,15 @@ function buildQueries(cfg) {
   const aliases = [cfg.product.name, ...(cfg.product.aliases || [])];
   const customerTypes = cfg.product.customerTypes || [];
   const countries = cfg.product.priorityCountries || [];
+  const extraTerms = cfg.search?.extraTerms || ['supplier', 'exporter', 'chemical distributor'];
   const queries = [];
   for (const alias of aliases.slice(0, 4)) {
-    for (const type of customerTypes.slice(0, 4)) queries.push(`${alias} ${type}`);
-    for (const country of countries.slice(0, 8)) {
+    for (const type of customerTypes.slice(0, 5)) queries.push(`${alias} ${type}`);
+    for (const term of extraTerms.slice(0, 3)) queries.push(`${alias} ${term}`);
+    for (const country of countries.slice(0, 10)) {
       queries.push(`${alias} distributor ${country}`);
       queries.push(`${alias} importer ${country}`);
+      queries.push(`${alias} supplier ${country}`);
     }
   }
   return [...new Set(queries)];
@@ -69,19 +82,19 @@ async function googleSearch(page, query, limit) {
   const url = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(2500);
   } catch {
     return [];
   }
-  const links = await page.locator('a').evaluateAll((els) => els.map((a) => ({ href: a.href, text: (a.textContent || '').trim() })));
+  const links = await page.locator('a').evaluateAll((els) =>
+    els.map((a) => ({ href: a.href, text: (a.textContent || '').trim() })),
+  );
   const cleaned = [];
   for (const item of links) {
     if (!item.href) continue;
     if (!item.href.startsWith('http')) continue;
-    if (item.href.includes('google.com')) continue;
-    if (item.href.includes('youtube.com')) continue;
-    if (item.href.includes('translate.google')) continue;
-    cleaned.push({ url: item.href, title: item.text || item.href });
+    if (isIgnoredUrl(item.href)) continue;
+    cleaned.push({ url: normalizeUrl(item.href), title: item.text || item.href });
   }
   const seen = new Set();
   return cleaned.filter((x) => {
@@ -91,11 +104,66 @@ async function googleSearch(page, query, limit) {
   }).slice(0, limit);
 }
 
-async function fetchHtml(context, url) {
+function isIgnoredUrl(url) {
+  return [
+    'google.com',
+    'youtube.com',
+    'translate.google',
+    'facebook.com',
+    'instagram.com',
+    'twitter.com',
+    'x.com',
+    'pinterest.com',
+    'alibaba.com',
+    'made-in-china.com',
+    'globalsources.com',
+    'wikipedia.org',
+  ].some((s) => url.includes(s));
+}
+
+function isBadResult(url, html) {
+  const lower = html.toLowerCase();
+  if (/(captcha|unusual traffic|access denied|forbidden)/i.test(lower)) return true;
+  if (/(directory listing|sign in to continue|enable javascript)/i.test(lower)) return true;
+  if (/linkedin\.com\/in\//i.test(url)) return true;
+  return false;
+}
+
+function normalizeUrl(url) {
+  try {
+    const u = new URL(url);
+    u.hash = '';
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+async function fetchPageData(context, url) {
   const page = await context.newPage();
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForTimeout(1500);
+    const html = await page.content();
+    const contactPage = await findContactPage(page, url);
+    let mergedText = html;
+    if (contactPage) {
+      const contactHtml = await fetchHtml(context, contactPage);
+      if (contactHtml) mergedText += '\n' + contactHtml;
+    }
+    return { html, contactPage, mergedText };
+  } catch {
+    return { html: '', contactPage: '', mergedText: '' };
+  } finally {
+    await page.close();
+  }
+}
+
+async function fetchHtml(context, url) {
+  const page = await context.newPage();
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await page.waitForTimeout(1200);
     return await page.content();
   } catch {
     return '';
@@ -104,30 +172,69 @@ async function fetchHtml(context, url) {
   }
 }
 
-function extractLead({ html, query, url, title, cfg, today }) {
-  const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 25000);
+async function findContactPage(page, baseUrl) {
+  const href = await page.locator('a').evaluateAll((els) => {
+    for (const a of els) {
+      const text = (a.textContent || '').trim().toLowerCase();
+      const href = a.getAttribute('href') || '';
+      if (['contact', 'about', 'sales', 'company'].some((k) => text.includes(k) || href.toLowerCase().includes(k))) {
+        return a.href || href;
+      }
+    }
+    return '';
+  });
+  if (!href) return '';
+  try {
+    return new URL(href, baseUrl).toString();
+  } catch {
+    return '';
+  }
+}
+
+function extractLead({ html, query, url, title, cfg, today, contactPage, mergedText }) {
+  const text = (mergedText || html)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 40000);
   const email = match(text, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   const phone = match(text, /\+?\d[\d\s()\-]{7,}\d/);
-  const linkedin = match(html, /https?:\/\/[^"'\s>]*linkedin\.com[^"'\s>]*/i);
-  const whatsapp = match(html, /https?:\/\/[^"'\s>]*(wa\.me|whatsapp)[^"'\s>]*/i);
+  const linkedin = match(mergedText || html, /https?:\/\/[^"'\s>]*linkedin\.com[^"'\s>]*/i);
+  const whatsapp = match(mergedText || html, /https?:\/\/[^"'\s>]*(wa\.me|whatsapp)[^"'\s>]*/i);
   const lower = text.toLowerCase();
   const country = (cfg.product.priorityCountries || []).find((c) => query.toLowerCase().includes(c.toLowerCase())) || '';
-  const customerType = detect(lower, ['distributor', 'importer', 'wholesaler', 'manufacturer', 'supplier']) || 'unknown';
-  const industry = detect(lower, ['coatings', 'construction chemicals', 'refractory', 'composite materials', 'plastics', 'adhesives', 'mortar', 'insulation']) || 'unknown';
+  const customerType = detect(lower, ['distributor', 'importer', 'wholesaler', 'manufacturer', 'supplier', 'exporter']) || 'unknown';
+  const industry = detect(lower, ['coatings', 'construction chemicals', 'refractory', 'composite materials', 'plastics', 'adhesives', 'mortar', 'insulation', 'chemical']) || 'unknown';
   let score = 0;
   const reasons = [];
-  if (/(coating|construction|refractory|composite|insulation|building material|adhesive|mortar)/i.test(lower)) { score += 30; reasons.push('行业相关'); }
-  else if (/(chemical|raw material|mineral)/i.test(lower)) { score += 20; reasons.push('泛化工原料相关'); }
-  if (/(distributor|importer|wholesaler|manufacturer|supplier)/i.test(lower)) { score += 20; reasons.push('客户类型明确'); }
-  if (email && phone) { score += 20; reasons.push('联系方式较完整'); }
-  else if (email || phone || linkedin) { score += 10; reasons.push('有可用联系方式'); }
-  if (country) { score += 15; reasons.push('目标国家'); }
-  if (/(filler|microsphere|insulation|refractory|coating raw material)/i.test(lower)) { score += 10; reasons.push('页面关键词匹配'); }
+  if (/(coating|construction|refractory|composite|insulation|building material|adhesive|mortar)/i.test(lower)) {
+    score += 25; reasons.push('行业相关');
+  } else if (/(chemical|raw material|mineral|industrial material|specialty chemical)/i.test(lower)) {
+    score += 18; reasons.push('原料相关');
+  }
+  if (/(distributor|importer|wholesaler|manufacturer|supplier|exporter|trading company)/i.test(lower)) {
+    score += 18; reasons.push('客户类型明确');
+  }
+  if (email && phone) {
+    score += 20; reasons.push('联系方式较完整');
+  } else if (email || phone || linkedin || contactPage) {
+    score += 12; reasons.push('有可用联系方式');
+  }
+  if (contactPage) {
+    score += 8; reasons.push('发现联系页');
+  }
+  if (country) {
+    score += 10; reasons.push('目标国家');
+  }
+  if (/(filler|microsphere|microspheres|insulation|refractory|coating raw material|ceramic|silicate)/i.test(lower)) {
+    score += 10; reasons.push('页面关键词匹配');
+  }
   return {
     date: today,
     product: cfg.product.name,
     keyword: query,
-    company_name: (title || '').replace(/\s*[\-|–|·].*$/, '').trim() || new URL(url).hostname,
+    company_name: cleanupCompany(title, url),
     website: url,
     country,
     city: '',
@@ -137,12 +244,22 @@ function extractLead({ html, query, url, title, cfg, today }) {
     phone: phone || '',
     whatsapp: whatsapp || '',
     linkedin: linkedin || '',
-    contact_page: '',
+    contact_page: contactPage || '',
     source_url: url,
     score,
     reason: reasons.join('；') || '基础匹配',
     status: 'new',
   };
+}
+
+function cleanupCompany(title, url) {
+  const cleaned = (title || '').replace(/\s*[\-|–|·].*$/, '').trim();
+  if (cleaned && cleaned.length > 2) return cleaned;
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
 }
 
 function match(text, re) {

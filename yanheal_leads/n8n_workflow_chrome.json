@@ -20,12 +20,17 @@
     },
     {
       "parameters": {
-        "command": "cd /Users/vic/.openclaw/workspace/yanheal_leads && /bin/bash -lc 'if [ ! -f chrome_config.json ]; then cp chrome_config.example.json chrome_config.json; fi; node chrome_lead_finder.js chrome_config.json'"
+        "method": "POST",
+        "url": "http://127.0.0.1:8787/run",
+        "sendBody": false,
+        "options": {
+          "timeout": 600000
+        }
       },
       "id": "2",
       "name": "Run Chrome Lead Finder",
-      "type": "n8n-nodes-base.executeCommand",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [520, 300]
     },
     {
@@ -131,5 +136,5 @@
   },
   "active": false,
   "settings": { "executionOrder": "v1" },
-  "versionId": "yanheal-leads-chrome-v1"
+  "versionId": "yanheal-leads-chrome-v2"
 }

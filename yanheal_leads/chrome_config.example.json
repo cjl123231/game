@@ -34,11 +34,16 @@
     "channel": "chrome"
   },
   "search": {
-    "maxQueries": 20,
-    "resultsPerQuery": 5
+    "maxQueries": 24,
+    "resultsPerQuery": 6,
+    "extraTerms": [
+      "supplier",
+      "exporter",
+      "chemical distributor"
+    ]
   },
   "report": {
-    "minScore": 60,
+    "minScore": 45,
     "outputDir": "output"
   }
 }
