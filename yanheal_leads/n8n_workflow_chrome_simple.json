@@ -1,0 +1,88 @@
+{
+  "name": "Yanheal Leads Daily Report - Chrome Simple",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Every Day 20:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8787/run",
+        "sendBody": false,
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "name": "Run Chrome Lead Finder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\nconst today = new Date().toISOString().slice(0,10);\nconst p = path.join('/Users/vic/.openclaw/workspace/yanheal_leads/output', `chrome_leads_${today}.json`);\nif (!fs.existsSync(p)) throw new Error(`Lead file not found: ${p}`);\nconst leads = JSON.parse(fs.readFileSync(p, 'utf8'));\nreturn [{ json: { leads, today } }];"
+      },
+      "name": "Load Leads JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = $json.today;\nconst leads = Array.isArray($json.leads) ? $json.leads : [];\nconst realLeads = leads.filter(l => l.status !== 'empty');\nconst top = [...realLeads].sort((a,b) => (b.score||0) - (a.score||0)).slice(0,5);\nconst countries = [...new Set(realLeads.map(l => l.country).filter(Boolean))].slice(0,5).join(', ') || 'N/A';\nconst industries = [...new Set(realLeads.map(l => l.industry).filter(i => i && i !== 'unknown'))].slice(0,5).join(', ') || 'N/A';\nconst lines = top.map((l, idx) => `${idx+1}. ${l.company_name} - ${l.country || 'N/A'} - ${l.email || l.website || 'no contact'} - ${l.score}`).join('\\n');\nreturn [{ json: { subject: `[Yanheal Leads Test] ${today}`, text: `Hi,\\n\\n这是 Chrome 版客户搜索工作流的第一封 test 邮件。\\n\\n日期：${today}\\n产品：Silicate Microspheres\\n新增潜在客户：${realLeads.length}\\n高优先级客户：${top.length}\\n重点国家：${countries}\\n重点行业：${industries}\\n\\nTop Leads:\\n${lines || '今天没有筛出合格客户，本邮件用于确认 n8n + Chrome + Gmail 流程已跑通。'}\\n\\nRegards,\\nAuto Lead Finder` } }];"
+      },
+      "name": "Build Email Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "158342790@qq.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.text }}"
+      },
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1280, 300],
+      "credentials": {
+        "smtp": {
+          "id": "1f6c0c6f-d4a4-4a78-b39c-a6aa44fb53f1",
+          "name": "Gmail SMTP - bitwineairdrop"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Day 20:00": {
+      "main": [[{ "node": "Run Chrome Lead Finder", "type": "main", "index": 0 }]]
+    },
+    "Run Chrome Lead Finder": {
+      "main": [[{ "node": "Load Leads JSON", "type": "main", "index": 0 }]]
+    },
+    "Load Leads JSON": {
+      "main": [[{ "node": "Build Email Body", "type": "main", "index": 0 }]]
+    },
+    "Build Email Body": {
+      "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
