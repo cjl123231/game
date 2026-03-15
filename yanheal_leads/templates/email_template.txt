@@ -1,0 +1,19 @@
+Hi,
+
+这是今天自动整理的 Yanheal 潜在客户日报。
+
+日期：{date}
+产品：{product_name}
+新增潜在客户：{lead_count}
+高优先级客户：{top_count}
+重点国家：{countries}
+重点行业：{industries}
+
+Top Leads:
+{top_leads}
+
+附件：
+- {csv_filename}
+
+Regards,
+Auto Lead Finder

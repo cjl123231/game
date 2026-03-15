@@ -1,0 +1,79 @@
+{
+  "product": {
+    "name": "Silicate Microspheres",
+    "company": "Hainan Yanheal Technology Co., Ltd.",
+    "aliases": [
+      "hollow silicate microspheres",
+      "ceramic microspheres",
+      "lightweight filler microspheres",
+      "thermal insulation filler",
+      "functional filler microspheres"
+    ],
+    "features": [
+      "lightweight",
+      "thermal insulation",
+      "fire resistance",
+      "high floatability",
+      "hydrophobic optional",
+      "good flowability"
+    ],
+    "industries": [
+      "coatings",
+      "construction chemicals",
+      "refractory materials",
+      "dry mix mortar",
+      "composite materials",
+      "plastics",
+      "adhesives and sealants"
+    ],
+    "customer_types": [
+      "distributor",
+      "importer",
+      "wholesaler",
+      "raw material supplier",
+      "coatings manufacturer",
+      "construction chemicals manufacturer",
+      "refractory manufacturer",
+      "composite materials company"
+    ],
+    "priority_countries": [
+      "UAE",
+      "Saudi Arabia",
+      "Turkey",
+      "India",
+      "Vietnam",
+      "Indonesia",
+      "Malaysia",
+      "Thailand",
+      "Egypt",
+      "South Africa",
+      "Brazil",
+      "Mexico",
+      "Germany",
+      "Italy",
+      "Poland"
+    ]
+  },
+  "search": {
+    "brave_api_key": "REPLACE_ME",
+    "results_per_query": 5,
+    "max_queries": 40,
+    "timeout_seconds": 20
+  },
+  "email": {
+    "enabled": true,
+    "to": ["158342790@qq.com"],
+    "from": "your_mail@example.com",
+    "smtp_host": "smtp.qq.com",
+    "smtp_port": 465,
+    "smtp_ssl": true,
+    "smtp_username": "your_mail@example.com",
+    "smtp_password": "REPLACE_WITH_SMTP_AUTH_CODE",
+    "subject_prefix": "[Yanheal Leads Report]"
+  },
+  "report": {
+    "min_score": 60,
+    "top_n": 10,
+    "output_dir": "output"
+  }
+}
