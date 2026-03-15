@@ -1,0 +1,135 @@
+{
+  "name": "Yanheal Leads Daily Report - Chrome",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 * * *"
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Every Day 20:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "command": "cd /Users/vic/.openclaw/workspace/yanheal_leads && /bin/bash -lc 'if [ ! -f chrome_config.json ]; then cp chrome_config.example.json chrome_config.json; fi; node chrome_lead_finder.js chrome_config.json'"
+      },
+      "id": "2",
+      "name": "Run Chrome Lead Finder",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\nconst today = new Date().toISOString().slice(0,10);\nconst p = path.join('/Users/vic/.openclaw/workspace/yanheal_leads/output', `chrome_leads_${today}.json`);\nif (!fs.existsSync(p)) throw new Error(`Lead file not found: ${p}`);\nconst leads = JSON.parse(fs.readFileSync(p, 'utf8'));\nreturn leads.map(l => ({ json: l }));"
+      },
+      "id": "3",
+      "name": "Load Leads JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [780, 300]
+    },
+    {
+      "parameters": {
+        "operation": "removeDuplicates",
+        "compare": "selectedFields",
+        "fieldsToCompare": "website"
+      },
+      "id": "4",
+      "name": "Deduplicate by Website",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [1020, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "5",
+      "name": "Score >= 60",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1260, 300]
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileFormat": "xlsx"
+      },
+      "id": "6",
+      "name": "Convert to XLSX",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [1500, 220]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst leads = items.map(i => i.json).filter(i => i.company_name);\nconst top = [...leads].sort((a,b) => b.score - a.score).slice(0,5);\nconst countries = [...new Set(leads.map(l => l.country).filter(Boolean))].slice(0,5).join(', ') || 'N/A';\nconst industries = [...new Set(leads.map(l => l.industry).filter(i => i && i !== 'unknown'))].slice(0,5).join(', ') || 'N/A';\nconst lines = top.map((l, idx) => `${idx+1}. ${l.company_name} - ${l.country || 'N/A'} - ${l.email || l.website} - ${l.score}`).join('\\n');\nreturn [{ json: { subject: `[Yanheal Leads Report] ${new Date().toISOString().slice(0,10)}`, text: `Hi,\\n\\n这是今天自动整理的 Yanheal 潜在客户日报。\\n\\n日期：${new Date().toISOString().slice(0,10)}\\n产品：Silicate Microspheres\\n新增潜在客户：${leads.length}\\n高优先级客户：${top.length}\\n重点国家：${countries}\\n重点行业：${industries}\\n\\nTop Leads:\\n${lines || '今天没有达到阈值的客户'}\\n\\n附件：\\n- Yanheal_Leads_${new Date().toISOString().slice(0,10)}.xlsx\\n\\nRegards,\\nAuto Lead Finder` } }];"
+      },
+      "id": "7",
+      "name": "Build Email Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 380]
+    },
+    {
+      "parameters": {
+        "sendTo": "158342790@qq.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.text }}",
+        "options": {
+          "attachments": "={{ $binary.data }}"
+        }
+      },
+      "id": "8",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1760, 300],
+      "credentials": {
+        "smtp": {
+          "id": "1f6c0c6f-d4a4-4a78-b39c-a6aa44fb53f1",
+          "name": "Gmail SMTP - bitwineairdrop"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Day 20:00": { "main": [[{ "node": "Run Chrome Lead Finder", "type": "main", "index": 0 }]] },
+    "Run Chrome Lead Finder": { "main": [[{ "node": "Load Leads JSON", "type": "main", "index": 0 }]] },
+    "Load Leads JSON": { "main": [[{ "node": "Deduplicate by Website", "type": "main", "index": 0 }]] },
+    "Deduplicate by Website": { "main": [[{ "node": "Score >= 60", "type": "main", "index": 0 }]] },
+    "Score >= 60": { "main": [[{ "node": "Convert to XLSX", "type": "main", "index": 0 }, { "node": "Build Email Body", "type": "main", "index": 0 }], []] },
+    "Convert to XLSX": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] },
+    "Build Email Body": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "yanheal-leads-chrome-v1"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "yanheal-leads",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "scripts": {
+    "chrome:run": "node chrome_lead_finder.js chrome_config.json"
+  },
+  "dependencies": {
+    "playwright": "^1.53.2"
+  }
+}
