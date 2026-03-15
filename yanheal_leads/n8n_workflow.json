@@ -1,0 +1,515 @@
+{
+  "name": "Yanheal Leads Daily Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 * * *"
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Every Day 20:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "productName",
+              "name": "productName",
+              "value": "Silicate Microspheres",
+              "type": "string"
+            },
+            {
+              "id": "countries",
+              "name": "countries",
+              "value": "UAE,Saudi Arabia,Turkey,India,Vietnam,Indonesia,Malaysia,Thailand,Egypt,South Africa,Brazil,Mexico,Germany,Italy,Poland",
+              "type": "string"
+            },
+            {
+              "id": "aliases",
+              "name": "aliases",
+              "value": "silicate microspheres,hollow silicate microspheres,ceramic microspheres,lightweight filler microspheres,thermal insulation filler,functional filler microspheres",
+              "type": "string"
+            },
+            {
+              "id": "customerTypes",
+              "name": "customerTypes",
+              "value": "distributor,importer,wholesaler,raw material supplier,coatings manufacturer,construction chemicals manufacturer,refractory manufacturer,composite materials company",
+              "type": "string"
+            },
+            {
+              "id": "recipient",
+              "name": "recipient",
+              "value": "158342790@qq.com",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Set Product Profile",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const aliases = $json.aliases.split(',').map(s => s.trim());\nconst countries = $json.countries.split(',').map(s => s.trim());\nconst customerTypes = $json.customerTypes.split(',').map(s => s.trim());\nconst queries = [];\nfor (const alias of aliases.slice(0,4)) {\n  for (const type of customerTypes.slice(0,4)) queries.push({ query: `${alias} ${type}` });\n  for (const country of countries.slice(0,10)) {\n    queries.push({ query: `${alias} distributor ${country}` });\n    queries.push({ query: `${alias} importer ${country}` });\n  }\n}\nconst dedup = [...new Map(queries.map(q => [q.query, q])).values()];\nreturn dedup.slice(0, 40).map(q => ({ json: { ...$json, query: q.query } }));"
+      },
+      "id": "3",
+      "name": "Build Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "4",
+      "name": "Split Queries",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.search.brave.com/res/v1/web/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.query }}"
+            },
+            {
+              "name": "count",
+              "value": "5"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Subscription-Token",
+              "value": "={{ $env.BRAVE_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5",
+      "name": "Brave Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1210,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $json.web?.results || [];\nreturn results.map(r => ({ json: { ...$input.item.json, title: r.title || '', description: r.description || '', url: r.url || '' } }));"
+      },
+      "id": "6",
+      "name": "Flatten Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hasUrl",
+              "leftValue": "={{ $json.url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7",
+      "name": "Has URL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "responseFormat": "string"
+            }
+          }
+        }
+      },
+      "id": "8",
+      "name": "Fetch Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1910,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = $json.body || '';\nconst text = html.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').slice(0, 20000);\nconst emailMatch = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);\nconst phoneMatch = text.match(/\\+?\\d[\\d\\s()\\-]{7,}\\d/);\nconst linkedinMatch = html.match(/https?:\\/\\/[^\"'\\s>]*linkedin\\.com[^\"'\\s>]*/i);\nconst whatsappMatch = html.match(/https?:\\/\\/[^\"'\\s>]*(wa\\.me|whatsapp)[^\"'\\s>]*/i);\nconst q = $json.query || '';\nconst countries = ($json.countries || '').split(',').map(s => s.trim());\nconst country = countries.find(c => q.toLowerCase().includes(c.toLowerCase())) || '';\nconst lower = text.toLowerCase();\nlet customerType = 'unknown';\nfor (const t of ['distributor','importer','wholesaler','manufacturer','supplier']) { if (lower.includes(t)) { customerType = t; break; } }\nlet industry = 'unknown';\nfor (const i of ['coatings','construction chemicals','refractory','composite materials','plastics','adhesives','mortar','insulation']) { if (lower.includes(i)) { industry = i; break; } }\nlet score = 0;\nconst reasons = [];\nif (/(coating|construction|refractory|composite|insulation|building material|adhesive|mortar)/i.test(lower)) { score += 30; reasons.push('行业相关'); }\nelse if (/(chemical|raw material|mineral)/i.test(lower)) { score += 20; reasons.push('泛化工原料相关'); }\nif (/(distributor|importer|wholesaler|manufacturer|supplier)/i.test(lower)) { score += 20; reasons.push('客户类型明确'); }\nif (emailMatch && phoneMatch) { score += 20; reasons.push('联系方式较完整'); } else if (emailMatch || phoneMatch || linkedinMatch) { score += 10; reasons.push('有可用联系方式'); }\nif (country) { score += 15; reasons.push('目标国家'); }\nif (/(filler|microsphere|insulation|refractory|coating raw material)/i.test(lower)) { score += 10; reasons.push('页面关键词匹配'); }\nconst company = ($json.title || '').replace(/\s*[\-|–|·].*$/, '').trim() || (($json.url || '').replace(/^https?:\\/\\//,'').split('/')[0]);\nreturn [{ json: {\n  date: new Date().toISOString().slice(0,10),\n  product: $json.productName,\n  keyword: $json.query,\n  company_name: company,\n  website: $json.url,\n  country,\n  city: '',\n  customer_type: customerType,\n  industry,\n  email: emailMatch ? emailMatch[0] : '',\n  phone: phoneMatch ? phoneMatch[0] : '',\n  whatsapp: whatsappMatch ? whatsappMatch[0] : '',\n  linkedin: linkedinMatch ? linkedinMatch[0] : '',\n  contact_page: '',\n  source_url: $json.url,\n  score,\n  reason: reasons.join('；') || '基础匹配',\n  status: 'new'\n} }];"
+      },
+      "id": "9",
+      "name": "Extract Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "scoreCheck",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "10",
+      "name": "Score >= 60",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2370,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "11",
+      "name": "Merge Valid Leads",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2620,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeDuplicates",
+        "compare": "selectedFields",
+        "fieldsToCompare": "website"
+      },
+      "id": "12",
+      "name": "Deduplicate by Website",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        2850,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileFormat": "xlsx"
+      },
+      "id": "13",
+      "name": "Convert to XLSX",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst leads = items.map(i => i.json).filter(i => i.company_name);\nconst top = [...leads].sort((a,b) => b.score - a.score).slice(0,5);\nconst countries = [...new Set(leads.map(l => l.country).filter(Boolean))].slice(0,5).join(', ') || 'N/A';\nconst industries = [...new Set(leads.map(l => l.industry).filter(i => i && i !== 'unknown'))].slice(0,5).join(', ') || 'N/A';\nconst lines = top.map((l, idx) => `${idx+1}. ${l.company_name} - ${l.country || 'N/A'} - ${l.email || l.website} - ${l.score}`).join('\n');\nreturn [{ json: {\n  subject: `[Yanheal Leads Report] ${new Date().toISOString().slice(0,10)}`,\n  text: `Hi,\n\n这是今天自动整理的 Yanheal 潜在客户日报。\n\n日期：${new Date().toISOString().slice(0,10)}\n产品：Silicate Microspheres\n新增潜在客户：${leads.length}\n高优先级客户：${top.length}\n重点国家：${countries}\n重点行业：${industries}\n\nTop Leads:\n${lines || '今天没有达到阈值的客户'}\n\n附件：\n- Yanheal_Leads_${new Date().toISOString().slice(0,10)}.xlsx\n\nRegards,\nAuto Lead Finder`\n} }];"
+      },
+      "id": "14",
+      "name": "Build Email Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3310,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "158342790@qq.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.text }}",
+        "options": {
+          "attachments": "={{ $binary.data }}"
+        }
+      },
+      "id": "15",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3540,
+        220
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_SMTP_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Day 20:00": {
+      "main": [
+        [
+          {
+            "node": "Set Product Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Product Profile": {
+      "main": [
+        [
+          {
+            "node": "Build Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Queries": {
+      "main": [
+        [
+          {
+            "node": "Split Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Queries": {
+      "main": [
+        [
+          {
+            "node": "Brave Search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Valid Leads",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Brave Search": {
+      "main": [
+        [
+          {
+            "node": "Flatten Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten Results": {
+      "main": [
+        [
+          {
+            "node": "Has URL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has URL?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Website",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Website": {
+      "main": [
+        [
+          {
+            "node": "Extract Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Lead": {
+      "main": [
+        [
+          {
+            "node": "Score >= 60",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score >= 60": {
+      "main": [
+        [
+          {
+            "node": "Merge Valid Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Valid Leads": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate by Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate by Website": {
+      "main": [
+        [
+          {
+            "node": "Convert to XLSX",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Email Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to XLSX": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email Body": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "yanheal-leads-v1"
+}
