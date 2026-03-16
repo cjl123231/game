@@ -38,7 +38,7 @@ let statusState = { llm: { enabled: false, model: null }, telegram: { enabled: f
 
 const npcs = [
   { id: 'merchant', name: '商人', handle: '@busman_game_bot', x: 10 * tileSize + 6, y: 7 * tileSize + 6, color: '#f59e0b', intro: '商人：游戏主流程现在优先走本地 NPC 后端。' },
-  { id: 'engineer', name: '工程师', handle: 'local_engineer', x: 4 * tileSize + 6, y: 6 * tileSize + 6, color: '#10b981', intro: '工程师：我一直是后端本地角色。' },
+  { id: 'engineer', name: '工程师', handle: 'Syber', x: 4 * tileSize + 6, y: 6 * tileSize + 6, color: '#10b981', intro: '工程师：我是 Syber。理想情况会走实时代理，没接通时就由本地后端按我的风格回退。' },
   { id: 'professor', name: '教授', handle: '@profeser_game_bot', x: 9 * tileSize + 6, y: 3 * tileSize + 6, color: '#8b5cf6', intro: '教授：模型是主智能来源，Telegram 只是附加入口。' }
 ];
 
@@ -82,9 +82,11 @@ function renderMemory(memory) {
 function statusText(npc) {
   if (!npc) return '当前未锁定角色';
   const info = statusState.npcs?.[npc.id] || {};
-  const llm = statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : '规则回退';
+  const primary = npc.id === 'engineer'
+    ? (statusState.syberRelay?.enabled ? 'Syber 实时代理' : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : 'Syber 风格规则回退'))
+    : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : '规则回退');
   const tg = info.telegramConnected ? ` / Telegram @${info.telegramName || npc.handle.replace('@', '')}` : ' / Telegram 未接通';
-  return `当前角色：${npc.name} · 主流程:${llm}${tg}`;
+  return `当前角色：${npc.name} · 主流程:${primary}${tg}`;
 }
 
 function setNpcStatus(npc) {

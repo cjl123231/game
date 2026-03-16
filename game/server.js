@@ -49,7 +49,7 @@ const npcConfigs = {
     handle: 'local_engineer',
     telegramConnected: false,
     telegramName: null,
-    systemPrompt: '你是 Pixel Town 的工程师。结构优先、逻辑清晰、反对玄学调试。回复不超过3句。',
+    systemPrompt: '你是 Pixel Town 的工程师 Syber。冷静直接，擅长代码、debug、架构和系统设计。回复不超过3句。',
   },
 };
 
@@ -156,6 +156,10 @@ async function generateNpcReply(npcId, input, source, playerId) {
   return { text: buildRuleReply(npcId, input, source, playerId), via: llmConfig.enabled ? 'fallback-rule-engine' : 'rule-engine' };
 }
 
+async function buildSyberRelayReply(input, source, playerId) {
+  throw new Error('Syber relay bridge not connected in local server runtime');
+}
+
 function buildRuleReply(npcId, input, source, playerId) {
   const memory = ensureMemory(npcId, playerId);
   const recall = memory.lastTopic ? `我记得你之前常提 ${memory.lastTopic}。` : '这是我们刚开始聊。';
@@ -247,7 +251,7 @@ function updateMemory(npcId, playerId, text, role) {
   if (role === 'player') memory.summary = `${playerId} 常聊：${memory.tags.join('、') || '普通话题'}。最近在聊 ${memory.lastTopic || '一般内容'}。`;
   if (memory.tags.includes('交易')) memory.relation = '潜在客户';
   if (memory.tags.includes('设计') || memory.tags.includes('规则')) memory.relation = '研究对象';
-  if (memory.tags.includes('错误') || memory.tags.includes('工程')) memory.relation = '技术合作者';
+  if (memory.tags.includes('错误') || memory.tags.includes('工程')) memory.relation = npcId === 'engineer' ? 'Syber 的协作对象' : '技术合作者';
 }
 
 function getMemorySummary(npcId, playerId) {
@@ -394,6 +398,26 @@ function serveStatic(res, pathname) {
   };
   res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream' });
   fs.createReadStream(filePath).pipe(res);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+m' });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+' });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+ilePath).pipe(res);
 }
 
 function sleep(ms) {
