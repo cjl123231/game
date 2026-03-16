@@ -115,10 +115,10 @@ function isBlocked(px, py) {
 
 function update() {
   let dx = 0, dy = 0;
-  if (keys.ArrowUp || keys.w) dy -= player.speed;
-  if (keys.ArrowDown || keys.s) dy += player.speed;
-  if (keys.ArrowLeft || keys.a) dx -= player.speed;
-  if (keys.ArrowRight || keys.d) dx += player.speed;
+  if (keys.ArrowUp) dy -= player.speed;
+  if (keys.ArrowDown) dy += player.speed;
+  if (keys.ArrowLeft) dx -= player.speed;
+  if (keys.ArrowRight) dx += player.speed;
   const nextX = player.x + dx;
   const nextY = player.y + dy;
   if (!isBlocked(nextX, player.y)) player.x = nextX;
