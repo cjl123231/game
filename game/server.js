@@ -194,6 +194,8 @@ async function buildSyberRelayReply(input, source, playerId) {
   const { stdout } = await execFileAsync('openclaw', [
     'agent',
     '--local',
+    '--to',
+    SYBER_RELAY_TARGET,
     '--message',
     prompt,
     '--json',
@@ -462,4 +464,6 @@ function serveStatic(res, pathname) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+(resolve) => setTimeout(resolve, ms));
 }
