@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Town</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <div class="game-panel">
+      <canvas id="game" width="640" height="480" aria-label="pixel map game"></canvas>
+      <div class="hud">
+        <div><strong>Pixel Town</strong></div>
+        <div>移动：WASD / 方向键</div>
+        <div>互动：靠近角色自动对话</div>
+      </div>
+    </div>
+
+    <aside class="side-panel">
+      <h1>像素地图游戏</h1>
+      <p>你来到一座小镇，能和三位角色交流：</p>
+      <ul>
+        <li><span class="dot merchant"></span> 商人</li>
+        <li><span class="dot engineer"></span> 工程师</li>
+        <li><span class="dot professor"></span> 教授</li>
+      </ul>
+      <div id="dialogue" class="dialogue">靠近角色开始对话。</div>
+    </aside>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
