@@ -32,6 +32,7 @@ const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color:
 const keys = {};
 let activeNpc = null;
 let npcStatus = {};
+let historyTimer = null;
 
 const npcs = [
   {
@@ -41,7 +42,7 @@ const npcs = [
     x: 10 * tileSize + 6,
     y: 7 * tileSize + 6,
     color: '#f59e0b',
-    intro: '商人：欢迎来到小镇。现在这个角色走后端 bot 身份接入。'
+    intro: '商人：欢迎来到小镇。现在你既可以在游戏里找我，也可以去 Telegram 找我。'
   },
   {
     id: 'engineer',
@@ -59,16 +60,27 @@ const npcs = [
     x: 9 * tileSize + 6,
     y: 3 * tileSize + 6,
     color: '#8b5cf6',
-    intro: '教授：现在这个角色走后端 bot 身份接入。'
+    intro: '教授：现在你既可以在游戏里找我，也可以去 Telegram 找我。'
   }
 ];
 
-function appendChat(type, text) {
+function appendChat(type, text, source = '') {
   const div = document.createElement('div');
   div.className = `chat-entry ${type}`;
-  div.textContent = text;
+  div.textContent = source ? `[${source}] ${text}` : text;
   chatLog.appendChild(div);
   chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function renderHistory(items) {
+  chatLog.innerHTML = '';
+  for (const item of items) {
+    const source = item.source === 'telegram' ? 'TG' : item.source === 'game' ? 'GAME' : item.source;
+    const text = item.role === 'player'
+      ? `${item.who || 'player'}：${item.text}`
+      : `${item.text}`;
+    appendChat(item.role === 'player' ? 'player' : 'npc', text, source);
+  }
 }
 
 function statusText(npc) {
@@ -84,12 +96,14 @@ function setNpcStatus(npc) {
     activeNpcLabel.textContent = '当前未锁定角色';
     dialogue.textContent = '靠近角色开始对话。';
     chatInput.placeholder = '先靠近一个角色，再输入对话内容...';
+    renderHistory([]);
     return;
   }
 
   activeNpcLabel.textContent = statusText(npc);
   dialogue.textContent = npc.intro;
   chatInput.placeholder = `对 ${npc.name} 说点什么...`;
+  loadHistory();
 }
 
 function isBlocked(px, py) {
@@ -224,11 +238,19 @@ async function loadStatus() {
     const data = await response.json();
     npcStatus = data.npcs || {};
     if (activeNpc) setNpcStatus(activeNpc);
-    if (npcStatus.merchant || npcStatus.professor) {
-      appendChat('npc', '系统：商人/教授 bot 身份已接入到本地后端。');
-    }
   } catch {
     appendChat('npc', '系统：后端未连接。请用 Node 启动游戏服务。');
+  }
+}
+
+async function loadHistory() {
+  if (!activeNpc) return;
+  try {
+    const response = await fetch(`/api/history?npc=${encodeURIComponent(activeNpc.id)}&limit=20`);
+    const data = await response.json();
+    renderHistory(data.items || []);
+  } catch {
+    appendChat('npc', '系统：读取共享聊天记录失败。');
   }
 }
 
@@ -238,27 +260,26 @@ chatForm.addEventListener('submit', async (e) => {
   if (!text) return;
 
   if (!activeNpc) {
-    appendChat('player', `你：${text}`);
-    appendChat('npc', '系统：你附近没有角色。先走近他们。');
+    appendChat('player', `你：${text}`, 'GAME');
+    appendChat('npc', '系统：你附近没有角色。先走近他们。', 'GAME');
     chatInput.value = '';
     return;
   }
 
-  appendChat('player', `你 → ${activeNpc.name}：${text}`);
   chatInput.value = '';
 
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ npc: activeNpc.id, text })
+      body: JSON.stringify({ npc: activeNpc.id, text, source: 'game', playerId: 'Vincent' })
     });
     const data = await response.json();
     if (!data.ok) throw new Error(data.error || 'chat failed');
-    appendChat('npc', `${activeNpc.name}：${data.reply}`);
     dialogue.textContent = `${activeNpc.name} 已通过 ${data.via} 回复。`;
+    await loadHistory();
   } catch (error) {
-    appendChat('npc', `系统：对话失败：${error.message}`);
+    appendChat('npc', `系统：对话失败：${error.message}`, 'GAME');
   }
 });
 
@@ -271,6 +292,13 @@ window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase?.() || e.key] = false;
 });
 
+function loop() {
+  update();
+  render();
+  requestAnimationFrame(loop);
+}
+
 setNpcStatus(null);
 loadStatus();
 loop();
+historyTimer = setInterval(loadHistory, 3000);
