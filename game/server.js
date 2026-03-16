@@ -2,6 +2,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,6 +18,10 @@ const LLM_API_KEY = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY || '';
 const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
 const TELEGRAM_ENABLED = process.env.TELEGRAM_ENABLED === '1';
+const SYBER_RELAY_ENABLED = process.env.SYBER_RELAY_ENABLED === '1';
+const SYBER_RELAY_MODE = process.env.SYBER_RELAY_MODE || 'local-agent';
+const SYBER_RELAY_TIMEOUT_MS = Number(process.env.SYBER_RELAY_TIMEOUT_MS || 12000);
+const execFileAsync = promisify(execFile);
 
 const runtimeState = loadState();
 const llmConfig = {
@@ -125,6 +131,7 @@ function buildStatusPayload() {
       gameChat: true,
       llmPrimary: true,
       telegramOptional: true,
+      syberRelayOptional: true,
     },
     llm: {
       enabled: llmConfig.enabled,
@@ -133,6 +140,11 @@ function buildStatusPayload() {
     },
     telegram: {
       enabled: TELEGRAM_ENABLED,
+    },
+    syberRelay: {
+      enabled: SYBER_RELAY_ENABLED,
+      mode: SYBER_RELAY_MODE,
+      timeoutMs: SYBER_RELAY_TIMEOUT_MS,
     },
     npcs: Object.fromEntries(Object.entries(npcConfigs).map(([key, npc]) => [key, {
       id: npc.id,
@@ -145,6 +157,15 @@ function buildStatusPayload() {
 }
 
 async function generateNpcReply(npcId, input, source, playerId) {
+  if (npcId === 'engineer' && SYBER_RELAY_ENABLED) {
+    try {
+      const text = await buildSyberRelayReply(input, source, playerId);
+      if (text) return { text, via: `syber-relay:${SYBER_RELAY_MODE}` };
+    } catch (error) {
+      console.error('Syber relay failed:', error.message);
+    }
+  }
+
   if (llmConfig.enabled) {
     try {
       const text = await buildLlmReply(npcId, input, source, playerId);
@@ -157,7 +178,41 @@ async function generateNpcReply(npcId, input, source, playerId) {
 }
 
 async function buildSyberRelayReply(input, source, playerId) {
-  throw new Error('Syber relay bridge not connected in local server runtime');
+  if (SYBER_RELAY_MODE !== 'local-agent') {
+    throw new Error(`Unsupported Syber relay mode: ${SYBER_RELAY_MODE}`);
+  }
+
+  const prompt = [
+    '你是 Syber，本体身份接管 Pixel Town 里的工程师角色。',
+    '要求：冷静直接，擅长代码、debug、架构、系统设计。',
+    `玩家：${playerId}`,
+    `来源：${source}`,
+    `玩家消息：${input}`,
+    '请只输出工程师要对玩家说的话，不要解释系统实现，不要加前缀。最多 3 句。'
+  ].join('\n');
+
+  const { stdout } = await execFileAsync('openclaw', [
+    'agent',
+    '--local',
+    '--message',
+    prompt,
+    '--json',
+    '--timeout',
+    String(Math.max(5, Math.ceil(SYBER_RELAY_TIMEOUT_MS / 1000)))
+  ], {
+    cwd: __dirname,
+    timeout: SYBER_RELAY_TIMEOUT_MS,
+    maxBuffer: 1024 * 1024,
+  });
+
+  let parsed;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return stdout.trim();
+  }
+
+  return parsed?.message || parsed?.reply || parsed?.text || parsed?.output || '';
 }
 
 function buildRuleReply(npcId, input, source, playerId) {

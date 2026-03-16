@@ -34,7 +34,7 @@ const map = [
 const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color: '#ef4444' };
 const keys = {};
 let activeNpc = null;
-let statusState = { llm: { enabled: false, model: null }, telegram: { enabled: false }, npcs: {} };
+let statusState = { llm: { enabled: false, model: null }, telegram: { enabled: false }, syberRelay: { enabled: false, mode: 'local-agent' }, npcs: {} };
 
 const npcs = [
   { id: 'merchant', name: '商人', handle: '@busman_game_bot', x: 10 * tileSize + 6, y: 7 * tileSize + 6, color: '#f59e0b', intro: '商人：游戏主流程现在优先走本地 NPC 后端。' },
@@ -45,8 +45,9 @@ const npcs = [
 function renderBanner() {
   const llm = statusState.llm?.enabled ? `模型已连接：${statusState.llm.model}` : '模型未连接：当前使用规则回退';
   const tg = statusState.telegram?.enabled ? 'Telegram 附加入口：已启用' : 'Telegram 附加入口：未启用';
-  backendBanner.className = `banner ${statusState.llm?.enabled ? 'ok' : 'warn'}`;
-  backendBanner.textContent = `NPC 后端优先 · ${llm} · ${tg}`;
+  const relay = statusState.syberRelay?.enabled ? `Syber Relay：已启用 (${statusState.syberRelay.mode})` : 'Syber Relay：未接通';
+  backendBanner.className = `banner ${(statusState.llm?.enabled || statusState.syberRelay?.enabled) ? 'ok' : 'warn'}`;
+  backendBanner.textContent = `NPC 后端优先 · ${llm} · ${tg} · ${relay}`;
 }
 
 function appendChat(type, text, source = '') {
@@ -83,7 +84,7 @@ function statusText(npc) {
   if (!npc) return '当前未锁定角色';
   const info = statusState.npcs?.[npc.id] || {};
   const primary = npc.id === 'engineer'
-    ? (statusState.syberRelay?.enabled ? 'Syber 实时代理' : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : 'Syber 风格规则回退'))
+    ? (statusState.syberRelay?.enabled ? `Syber 实时代理(${statusState.syberRelay.mode})` : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : 'Syber 风格规则回退'))
     : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : '规则回退');
   const tg = info.telegramConnected ? ` / Telegram @${info.telegramName || npc.handle.replace('@', '')}` : ' / Telegram 未接通';
   return `当前角色：${npc.name} · 主流程:${primary}${tg}`;
