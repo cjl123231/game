@@ -212,6 +212,11 @@ async function buildSyberRelayReply(input, source, playerId) {
     return stdout.trim();
   }
 
+  if (Array.isArray(parsed?.payloads)) {
+    const textPayload = parsed.payloads.find((item) => typeof item?.text === 'string' && item.text.trim());
+    if (textPayload) return textPayload.text.trim();
+  }
+
   return parsed?.message || parsed?.reply || parsed?.text || parsed?.output || '';
 }
 
