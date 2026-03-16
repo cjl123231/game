@@ -403,23 +403,3 @@ function serveStatic(res, pathname) {
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
-m' });
-  fs.createReadStream(filePath).pipe(res);
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-' });
-  fs.createReadStream(filePath).pipe(res);
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-ilePath).pipe(res);
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
