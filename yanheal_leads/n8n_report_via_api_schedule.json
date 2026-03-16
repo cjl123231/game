@@ -7,12 +7,12 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 20 * * *"
+              "expression": "0 */3 * * *"
             }
           ]
         }
       },
-      "name": "Every Day 20:00",
+      "name": "Every 3 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [260, 300]
@@ -30,7 +30,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const today = $json.date || new Date().toISOString().slice(0,10);\nconst leads = Array.isArray($json.leads) ? $json.leads : [];\nconst top = leads.slice(0, 10);\nconst lines = top.map((l, i) => `${i+1}. ${l.company_name} | ${l.country || 'N/A'} | ${l.email || 'no public email'} | ${l.phone || 'no phone'} | ${l.website || ''}`).join('\\n');\nreturn [{ json: { to: '158342790@qq.com', subject: `[Yanheal Daily Report] ${today}`, text: `Hi,\\n\\n这是 n8n 定时发送的采购联系人日报。\\n\\n日期：${today}\\n线索数量：${leads.length}\\n\\nLeads:\\n${lines || '今天暂无线索'}\\n\\nRegards,\\nAuto Lead Finder` } }];"
+        "jsCode": "const now = new Date();\nconst stamp = now.toISOString().slice(0,16).replace('T',' ');\nconst leads = Array.isArray($json.leads) ? $json.leads : [];\nconst top = leads.slice(0, 10);\nconst lines = top.map((l, i) => `${i+1}. [${l.contact_type || 'general'}] ${l.company_name} | ${l.title || 'no title'} | ${l.email || 'no public email'} | ${l.phone || 'no phone'} | ${l.country || 'N/A'}`).join('\\n');\nreturn [{ json: { to: '158342790@qq.com', subject: `[Yanheal 3h Report] ${stamp}`, text: `Hi,\\n\\n这是 n8n 每 3 小时发送一次的提纯联系人报告。\\n\\n时间：${stamp}\\n线索数量：${leads.length}\\n\\nContacts:\\n${lines || '这轮暂无线索'}\\n\\nRegards,\\nAuto Lead Finder` } }];"
       },
       "name": "Build Payload",
       "type": "n8n-nodes-base.code",
@@ -53,7 +53,7 @@
     }
   ],
   "connections": {
-    "Every Day 20:00": {"main": [[{ "node": "Get Latest Leads", "type": "main", "index": 0 }]]},
+    "Every 3 Hours": {"main": [[{ "node": "Get Latest Leads", "type": "main", "index": 0 }]]},
     "Get Latest Leads": {"main": [[{ "node": "Build Payload", "type": "main", "index": 0 }]]},
     "Build Payload": {"main": [[{ "node": "Send Via Local Mailer", "type": "main", "index": 0 }]]}
   },
