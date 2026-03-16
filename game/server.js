@@ -465,5 +465,3 @@ function serveStatic(res, pathname) {
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
-(resolve) => setTimeout(resolve, ms));
-}
