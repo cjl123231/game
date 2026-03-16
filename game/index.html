@@ -13,7 +13,7 @@
       <div class="hud">
         <div><strong>Pixel Town</strong></div>
         <div>移动：WASD / 方向键</div>
-        <div>互动：靠近角色自动对话</div>
+        <div>互动：靠近角色后在右侧输入对话</div>
       </div>
     </div>
 
@@ -21,11 +21,20 @@
       <h1>像素地图游戏</h1>
       <p>你来到一座小镇，能和三位角色交流：</p>
       <ul>
-        <li><span class="dot merchant"></span> 商人</li>
-        <li><span class="dot engineer"></span> 工程师</li>
-        <li><span class="dot professor"></span> 教授</li>
+        <li><span class="dot merchant"></span> 商人 <span class="handle">@busman_game_bot</span></li>
+        <li><span class="dot engineer"></span> 工程师 <span class="handle">本地角色</span></li>
+        <li><span class="dot professor"></span> 教授 <span class="handle">@profeser_game_bot</span></li>
       </ul>
+
+      <div id="activeNpc" class="active-npc">当前未锁定角色</div>
       <div id="dialogue" class="dialogue">靠近角色开始对话。</div>
+
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" type="text" maxlength="120" placeholder="输入你想对角色说的话..." autocomplete="off" />
+        <button type="submit">发送</button>
+      </form>
+
+      <div id="chatLog" class="chat-log"></div>
     </aside>
   </div>
 

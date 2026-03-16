@@ -20,7 +20,7 @@ body {
 .shell {
   width: min(1100px, 96vw);
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr 340px;
   gap: 20px;
 }
 
@@ -59,19 +59,76 @@ h1 {
   font-size: 24px;
 }
 
-ul {
-  padding-left: 18px;
+ul { padding-left: 18px; }
+
+.handle {
+  color: #93c5fd;
+  font-size: 12px;
+}
+
+.active-npc {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  background: #111827;
+  color: #fcd34d;
 }
 
 .dialogue {
-  margin-top: 18px;
-  min-height: 150px;
+  margin-top: 12px;
+  min-height: 120px;
   padding: 14px;
   border: 2px solid var(--line);
   background: #0b1220;
   line-height: 1.6;
   white-space: pre-line;
 }
+
+.chat-form {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.chat-form input {
+  flex: 1;
+  background: #0b1220;
+  color: #fff;
+  border: 2px solid var(--line);
+  padding: 12px;
+  font: inherit;
+}
+
+.chat-form button {
+  background: #fbbf24;
+  color: #111827;
+  border: 2px solid #000;
+  padding: 12px 14px;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.chat-log {
+  margin-top: 12px;
+  min-height: 170px;
+  max-height: 260px;
+  overflow: auto;
+  border: 2px solid var(--line);
+  background: #0b1220;
+  padding: 12px;
+}
+
+.chat-entry {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-left: 4px solid var(--line);
+  background: rgba(255,255,255,0.03);
+  white-space: pre-line;
+}
+
+.chat-entry.player { border-left-color: #ef4444; }
+.chat-entry.npc { border-left-color: #22c55e; }
 
 .dot {
   display: inline-block;

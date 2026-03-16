@@ -1,6 +1,10 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const dialogue = document.getElementById('dialogue');
+const activeNpcLabel = document.getElementById('activeNpc');
+const chatForm = document.getElementById('chatForm');
+const chatInput = document.getElementById('chatInput');
+const chatLog = document.getElementById('chatLog');
 
 const tileSize = 32;
 const mapCols = 20;
@@ -26,21 +30,73 @@ const map = [
 
 const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color: '#ef4444' };
 const keys = {};
+let activeNpc = null;
 
 const npcs = [
   {
-    name: '商人', x: 10 * tileSize + 6, y: 7 * tileSize + 6, color: '#f59e0b',
-    lines: '商人：欢迎来到小镇。\n我卖地图、药水，还有一点消息。\n想做游戏？先把循环跑稳。'
+    id: 'merchant',
+    name: '商人',
+    handle: '@busman_game_bot',
+    x: 10 * tileSize + 6,
+    y: 7 * tileSize + 6,
+    color: '#f59e0b',
+    intro: '商人：欢迎来到小镇。想买地图、补给，还是消息？',
+    reply(input) {
+      if (/买|金币|卖|货|地图/.test(input)) return '商人：货没问题，前提是你得先攒够金币。探索、任务、交易，三条路都行。';
+      if (/你好|hello|hi/.test(input)) return '商人：你好。动作快一点，镇上的好货不等人。';
+      return `商人：你说“${input}”。这话我记下了。等以后真接上 ${this.handle}，它就能远程回你。`;
+    }
   },
   {
-    name: '工程师', x: 4 * tileSize + 6, y: 6 * tileSize + 6, color: '#10b981',
-    lines: '工程师：结构先搭好，再谈功能堆叠。\n把系统拆小，你会轻松很多。'
+    id: 'engineer',
+    name: '工程师',
+    handle: 'local_engineer',
+    x: 4 * tileSize + 6,
+    y: 6 * tileSize + 6,
+    color: '#10b981',
+    intro: '工程师：系统先搭稳，再加功能。别把代码写成废墟。',
+    reply(input) {
+      if (/桥|机器|修|建|engine/.test(input)) return '工程师：能做。但先定义输入、状态和失败条件。工程不是许愿。';
+      if (/bug|报错|错误/.test(input)) return '工程师：先复现，再定位，再修。别靠祈祷调试。';
+      return `工程师：关于“${input}”，我的建议是：拆模块，定接口，逐步验证。`;
+    }
   },
   {
-    name: '教授', x: 9 * tileSize + 6, y: 3 * tileSize + 6, color: '#8b5cf6',
-    lines: '教授：设计不是堆内容，是建立规则。\n有规则，世界才有趣。'
+    id: 'professor',
+    name: '教授',
+    handle: '@profeser_game_bot',
+    x: 9 * tileSize + 6,
+    y: 3 * tileSize + 6,
+    color: '#8b5cf6',
+    intro: '教授：设计不是堆内容，是建立规则。你想讨论哪一类规则？',
+    reply(input) {
+      if (/规则|设计|系统|玩法/.test(input)) return '教授：好的玩法=少量规则 × 可预期反馈 × 可组合后果。复杂不是重点，清晰才是。';
+      if (/剧情|世界观|故事/.test(input)) return '教授：先定义冲突，再安排角色立场。没有冲突，故事只是设定说明书。';
+      return `教授：你提到“${input}”。等接上 ${this.handle} 后，可以把它做成更完整的知识型角色对话。`;
+    }
   }
 ];
+
+function appendChat(type, text) {
+  const div = document.createElement('div');
+  div.className = `chat-entry ${type}`;
+  div.textContent = text;
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function setNpcStatus(npc) {
+  if (!npc) {
+    activeNpcLabel.textContent = '当前未锁定角色';
+    dialogue.textContent = '靠近角色开始对话。';
+    chatInput.placeholder = '先靠近一个角色，再输入对话内容...';
+    return;
+  }
+
+  activeNpcLabel.textContent = `当前角色：${npc.name} (${npc.handle})`;
+  dialogue.textContent = npc.intro;
+  chatInput.placeholder = `对 ${npc.name} 说点什么...`;
+}
 
 function isBlocked(px, py) {
   const left = Math.floor(px / tileSize);
@@ -48,9 +104,7 @@ function isBlocked(px, py) {
   const top = Math.floor(py / tileSize);
   const bottom = Math.floor((py + player.size - 1) / tileSize);
 
-  const points = [
-    [left, top], [right, top], [left, bottom], [right, bottom]
-  ];
+  const points = [[left, top], [right, top], [left, bottom], [right, bottom]];
 
   return points.some(([cx, cy]) => {
     const tile = map[cy]?.[cx];
@@ -71,16 +125,20 @@ function update() {
   if (!isBlocked(nextX, player.y)) player.x = nextX;
   if (!isBlocked(player.x, nextY)) player.y = nextY;
 
-  let activeNpc = null;
+  let nearestNpc = null;
   let nearest = Infinity;
   for (const npc of npcs) {
-    const dist = Math.hypot((player.x - npc.x), (player.y - npc.y));
+    const dist = Math.hypot(player.x - npc.x, player.y - npc.y);
     if (dist < 42 && dist < nearest) {
       nearest = dist;
-      activeNpc = npc;
+      nearestNpc = npc;
     }
   }
-  dialogue.textContent = activeNpc ? activeNpc.lines : '靠近角色开始对话。';
+
+  if (nearestNpc?.id !== activeNpc?.id) {
+    activeNpc = nearestNpc;
+    setNpcStatus(activeNpc);
+  }
 }
 
 function drawTile(x, y, tile) {
@@ -173,6 +231,24 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text) return;
+
+  if (!activeNpc) {
+    appendChat('player', `你：${text}`);
+    appendChat('npc', '系统：你附近没有角色。先走近他们。');
+    chatInput.value = '';
+    return;
+  }
+
+  appendChat('player', `你 → ${activeNpc.name}：${text}`);
+  appendChat('npc', `${activeNpc.name}：${activeNpc.reply(text)}`);
+  dialogue.textContent = `${activeNpc.name} 对你的回应已记录在下方。`;
+  chatInput.value = '';
+});
+
 window.addEventListener('keydown', (e) => {
   keys[e.key] = true;
   keys[e.key.toLowerCase?.() || e.key] = true;
@@ -182,4 +258,6 @@ window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase?.() || e.key] = false;
 });
 
+setNpcStatus(null);
+appendChat('npc', '系统：商人和教授已经标记了对应的 bot 标识；当前仍是本地游戏内对话逻辑。');
 loop();
