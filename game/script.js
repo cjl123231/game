@@ -31,6 +31,7 @@ const map = [
 const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color: '#ef4444' };
 const keys = {};
 let activeNpc = null;
+let npcStatus = {};
 
 const npcs = [
   {
@@ -40,12 +41,7 @@ const npcs = [
     x: 10 * tileSize + 6,
     y: 7 * tileSize + 6,
     color: '#f59e0b',
-    intro: '商人：欢迎来到小镇。想买地图、补给，还是消息？',
-    reply(input) {
-      if (/买|金币|卖|货|地图/.test(input)) return '商人：货没问题，前提是你得先攒够金币。探索、任务、交易，三条路都行。';
-      if (/你好|hello|hi/.test(input)) return '商人：你好。动作快一点，镇上的好货不等人。';
-      return `商人：你说“${input}”。这话我记下了。等以后真接上 ${this.handle}，它就能远程回你。`;
-    }
+    intro: '商人：欢迎来到小镇。现在这个角色走后端 bot 身份接入。'
   },
   {
     id: 'engineer',
@@ -54,12 +50,7 @@ const npcs = [
     x: 4 * tileSize + 6,
     y: 6 * tileSize + 6,
     color: '#10b981',
-    intro: '工程师：系统先搭稳，再加功能。别把代码写成废墟。',
-    reply(input) {
-      if (/桥|机器|修|建|engine/.test(input)) return '工程师：能做。但先定义输入、状态和失败条件。工程不是许愿。';
-      if (/bug|报错|错误/.test(input)) return '工程师：先复现，再定位，再修。别靠祈祷调试。';
-      return `工程师：关于“${input}”，我的建议是：拆模块，定接口，逐步验证。`;
-    }
+    intro: '工程师：我还是本地角色，但已经统一走后端对话接口。'
   },
   {
     id: 'professor',
@@ -68,12 +59,7 @@ const npcs = [
     x: 9 * tileSize + 6,
     y: 3 * tileSize + 6,
     color: '#8b5cf6',
-    intro: '教授：设计不是堆内容，是建立规则。你想讨论哪一类规则？',
-    reply(input) {
-      if (/规则|设计|系统|玩法/.test(input)) return '教授：好的玩法=少量规则 × 可预期反馈 × 可组合后果。复杂不是重点，清晰才是。';
-      if (/剧情|世界观|故事/.test(input)) return '教授：先定义冲突，再安排角色立场。没有冲突，故事只是设定说明书。';
-      return `教授：你提到“${input}”。等接上 ${this.handle} 后，可以把它做成更完整的知识型角色对话。`;
-    }
+    intro: '教授：现在这个角色走后端 bot 身份接入。'
   }
 ];
 
@@ -85,6 +71,14 @@ function appendChat(type, text) {
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 
+function statusText(npc) {
+  if (!npc) return '当前未锁定角色';
+  const info = npcStatus[npc.id];
+  const state = info ? (info.connected ? '已连接' : '未连接') : '状态未知';
+  const source = info?.telegramName ? ` / Telegram: @${info.telegramName}` : '';
+  return `当前角色：${npc.name} (${npc.handle}) · ${state}${source}`;
+}
+
 function setNpcStatus(npc) {
   if (!npc) {
     activeNpcLabel.textContent = '当前未锁定角色';
@@ -93,7 +87,7 @@ function setNpcStatus(npc) {
     return;
   }
 
-  activeNpcLabel.textContent = `当前角色：${npc.name} (${npc.handle})`;
+  activeNpcLabel.textContent = statusText(npc);
   dialogue.textContent = npc.intro;
   chatInput.placeholder = `对 ${npc.name} 说点什么...`;
 }
@@ -103,7 +97,6 @@ function isBlocked(px, py) {
   const right = Math.floor((px + player.size - 1) / tileSize);
   const top = Math.floor(py / tileSize);
   const bottom = Math.floor((py + player.size - 1) / tileSize);
-
   const points = [[left, top], [right, top], [left, bottom], [right, bottom]];
 
   return points.some(([cx, cy]) => {
@@ -225,13 +218,21 @@ function render() {
   ctx.fillText('你', player.x + 4, player.y - 6);
 }
 
-function loop() {
-  update();
-  render();
-  requestAnimationFrame(loop);
+async function loadStatus() {
+  try {
+    const response = await fetch('/api/status');
+    const data = await response.json();
+    npcStatus = data.npcs || {};
+    if (activeNpc) setNpcStatus(activeNpc);
+    if (npcStatus.merchant || npcStatus.professor) {
+      appendChat('npc', '系统：商人/教授 bot 身份已接入到本地后端。');
+    }
+  } catch {
+    appendChat('npc', '系统：后端未连接。请用 Node 启动游戏服务。');
+  }
 }
 
-chatForm.addEventListener('submit', (e) => {
+chatForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = chatInput.value.trim();
   if (!text) return;
@@ -244,9 +245,21 @@ chatForm.addEventListener('submit', (e) => {
   }
 
   appendChat('player', `你 → ${activeNpc.name}：${text}`);
-  appendChat('npc', `${activeNpc.name}：${activeNpc.reply(text)}`);
-  dialogue.textContent = `${activeNpc.name} 对你的回应已记录在下方。`;
   chatInput.value = '';
+
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ npc: activeNpc.id, text })
+    });
+    const data = await response.json();
+    if (!data.ok) throw new Error(data.error || 'chat failed');
+    appendChat('npc', `${activeNpc.name}：${data.reply}`);
+    dialogue.textContent = `${activeNpc.name} 已通过 ${data.via} 回复。`;
+  } catch (error) {
+    appendChat('npc', `系统：对话失败：${error.message}`);
+  }
 });
 
 window.addEventListener('keydown', (e) => {
@@ -259,5 +272,5 @@ window.addEventListener('keyup', (e) => {
 });
 
 setNpcStatus(null);
-appendChat('npc', '系统：商人和教授已经标记了对应的 bot 标识；当前仍是本地游戏内对话逻辑。');
+loadStatus();
 loop();
