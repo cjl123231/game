@@ -33,6 +33,7 @@ const keys = {};
 let activeNpc = null;
 let npcStatus = {};
 let historyTimer = null;
+let llmStatus = { enabled: false, model: null };
 
 const npcs = [
   {
@@ -88,7 +89,8 @@ function statusText(npc) {
   const info = npcStatus[npc.id];
   const state = info ? (info.connected ? '已连接' : '未连接') : '状态未知';
   const source = info?.telegramName ? ` / Telegram: @${info.telegramName}` : '';
-  return `当前角色：${npc.name} (${npc.handle}) · ${state}${source}`;
+  const llm = llmStatus.enabled ? ` / 模型: ${llmStatus.model}` : ' / 模型: 未连接';
+  return `当前角色：${npc.name} (${npc.handle}) · ${state}${source}${llm}`;
 }
 
 function setNpcStatus(npc) {
@@ -237,6 +239,7 @@ async function loadStatus() {
     const response = await fetch('/api/status');
     const data = await response.json();
     npcStatus = data.npcs || {};
+    llmStatus = data.llm || { enabled: false, model: null };
     if (activeNpc) setNpcStatus(activeNpc);
   } catch {
     appendChat('npc', '系统：后端未连接。请用 Node 启动游戏服务。');

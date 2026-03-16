@@ -12,6 +12,9 @@ const PORT = Number(process.env.PORT || 8787);
 const STATE_PATH = path.join(__dirname, 'npc-state.json');
 const MERCHANT_BOT_TOKEN = process.env.MERCHANT_BOT_TOKEN || '';
 const PROFESSOR_BOT_TOKEN = process.env.PROFESSOR_BOT_TOKEN || '';
+const LLM_API_KEY = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY || '';
+const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
 
 const runtimeState = loadState();
 const npcConfigs = {
@@ -22,7 +25,7 @@ const npcConfigs = {
     token: MERCHANT_BOT_TOKEN,
     connected: false,
     telegramName: null,
-    prompt: '商人：说话像一个精明、直接、节奏快的像素镇商人。偏交易、补给、消息。',
+    systemPrompt: '你是 Pixel Town 里的商人。说话精明、直接、节奏快，像一个老练的补给商。优先聊交易、金币、物资、消息、委托。保持简洁，最多 3 句。',
   },
   professor: {
     id: 'professor',
@@ -31,8 +34,14 @@ const npcConfigs = {
     token: PROFESSOR_BOT_TOKEN,
     connected: false,
     telegramName: null,
-    prompt: '教授：说话像冷静、抽象、善于分析系统与规则的教授。偏设计、叙事、世界观。',
+    systemPrompt: '你是 Pixel Town 里的教授。说话冷静、抽象、善于分析规则、设计、叙事和世界观。保持洞见但别长篇大论，最多 3 句。',
   },
+};
+
+const llmConfig = {
+  enabled: Boolean(LLM_API_KEY),
+  baseUrl: LLM_BASE_URL,
+  model: LLM_MODEL,
 };
 
 await Promise.all(Object.values(npcConfigs).map(validateBot));
@@ -47,6 +56,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return json(res, 200, {
         ok: true,
+        llm: {
+          enabled: llmConfig.enabled,
+          model: llmConfig.model,
+        },
         npcs: Object.fromEntries(
           Object.entries(npcConfigs).map(([key, npc]) => [key, {
             id: npc.id,
@@ -78,16 +91,16 @@ const server = http.createServer(async (req, res) => {
       if (!npcConfigs[npcId] && npcId !== 'engineer') return json(res, 404, { ok: false, error: 'npc not found' });
 
       appendHistory(npcId, { role: 'player', source, who: playerId, text, at: Date.now() });
-      const reply = buildNpcReply(npcId, text, source);
-      appendHistory(npcId, { role: 'npc', source: npcId === 'engineer' ? 'local-engine' : 'game-server', who: npcId, text: reply, at: Date.now() });
+      const reply = await buildNpcReply(npcId, text, source, playerId);
+      appendHistory(npcId, { role: 'npc', source: npcId === 'engineer' ? 'local-engine' : 'game-server', who: npcId, text: reply.text, at: Date.now() });
       saveState();
 
       return json(res, 200, {
         ok: true,
-        reply,
+        reply: reply.text,
         npc: npcId,
         connected: npcId === 'engineer' ? true : Boolean(npcConfigs[npcId]?.connected),
-        via: npcId === 'engineer' ? 'local-engine' : 'telegram-bot-identity',
+        via: reply.via,
       });
     }
 
@@ -102,7 +115,27 @@ server.listen(PORT, () => {
   console.log(`Pixel Town server running at http://localhost:${PORT}`);
 });
 
-function buildNpcReply(npcId, input, source = 'game') {
+async function buildNpcReply(npcId, input, source = 'game', playerId = 'local-player') {
+  if (npcId === 'engineer') {
+    return { text: buildRuleReply(npcId, input, source), via: 'local-rule-engine' };
+  }
+
+  if (llmConfig.enabled && npcConfigs[npcId]) {
+    try {
+      const text = await buildLlmReply(npcId, input, source, playerId);
+      if (text) return { text, via: `llm:${llmConfig.model}` };
+    } catch (error) {
+      console.error(`LLM reply failed for ${npcId}:`, error.message);
+    }
+  }
+
+  return {
+    text: buildRuleReply(npcId, input, source),
+    via: llmConfig.enabled ? 'fallback-rule-engine' : 'rule-engine',
+  };
+}
+
+function buildRuleReply(npcId, input, source = 'game') {
   if (npcId === 'merchant') {
     if (/买|金币|卖|货|地图/.test(input)) return '商人：生意可以谈。先拿出筹码，再谈货。地图、补给、消息，我都有。';
     if (/你好|hello|hi/.test(input)) return '商人：你好。别浪费时间，镇上的机会都按分钟贬值。';
@@ -128,6 +161,48 @@ function buildNpcReply(npcId, input, source = 'game') {
   }
 
   return '角色没有回应。';
+}
+
+async function buildLlmReply(npcId, input, source, playerId) {
+  const npc = npcConfigs[npcId];
+  const history = (runtimeState.histories[npcId] || []).slice(-8);
+  const messages = [
+    {
+      role: 'system',
+      content: `${npc.systemPrompt}\n场景：像素风小镇游戏。\n渠道：${source}。\n当前玩家：${playerId}。\n要求：保持角色感，引用最近上下文但不要编造不存在的设定。`
+    },
+    ...history.map((item) => ({
+      role: item.role === 'npc' ? 'assistant' : 'user',
+      content: `${item.who || item.role}(${item.source || 'unknown'}): ${item.text}`
+    })),
+    {
+      role: 'user',
+      content: `${playerId}(${source}): ${input}`
+    }
+  ];
+
+  const response = await fetch(`${llmConfig.baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${LLM_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: llmConfig.model,
+      temperature: 0.8,
+      max_tokens: 120,
+      messages,
+    }),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`LLM HTTP ${response.status}: ${text.slice(0, 200)}`);
+  }
+
+  const data = await response.json();
+  const text = data?.choices?.[0]?.message?.content?.trim();
+  return text || '';
 }
 
 async function validateBot(npc) {
@@ -159,26 +234,28 @@ async function startTelegramPolling(npc) {
           const message = update.message;
           const text = message?.text?.trim();
           const chatId = message?.chat?.id;
+          const who = `${message?.from?.username || message?.from?.id || 'telegram-user'}`;
           if (!text || !chatId) continue;
           if (text.startsWith('/start')) {
             const welcome = `${npc.name}：我已经连进 Pixel Town 了。你现在在 Telegram 里跟我说话，游戏里的记录也会同步。`;
             await telegramApi(npc.token, 'sendMessage', { chat_id: chatId, text: welcome });
             appendHistory(npc.id, { role: 'npc', source: 'telegram', who: npc.id, text: welcome, at: Date.now(), chatId });
+            saveState();
             continue;
           }
 
           appendHistory(npc.id, {
             role: 'player',
             source: 'telegram',
-            who: `${message.from?.username || message.from?.id || 'telegram-user'}`,
+            who,
             text,
             at: Date.now(),
             chatId,
           });
 
-          const reply = buildNpcReply(npc.id, text, 'telegram');
-          appendHistory(npc.id, { role: 'npc', source: 'telegram', who: npc.id, text: reply, at: Date.now(), chatId });
-          await telegramApi(npc.token, 'sendMessage', { chat_id: chatId, text: reply });
+          const reply = await buildNpcReply(npc.id, text, 'telegram', who);
+          appendHistory(npc.id, { role: 'npc', source: 'telegram', who: npc.id, text: reply.text, at: Date.now(), chatId });
+          await telegramApi(npc.token, 'sendMessage', { chat_id: chatId, text: reply.text });
           saveState();
         }
       }
