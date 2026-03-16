@@ -19,22 +19,24 @@
 
     <aside class="side-panel">
       <h1>像素地图游戏</h1>
-      <p>你来到一座小镇，能和三位角色交流：</p>
+      <p>新架构：<strong>游戏前端 → 本地 NPC 后端 → 模型 / Telegram 可选接入</strong></p>
       <ul>
         <li><span class="dot merchant"></span> 商人 <span class="handle">@busman_game_bot</span></li>
-        <li><span class="dot engineer"></span> 工程师 <span class="handle">本地角色</span></li>
+        <li><span class="dot engineer"></span> 工程师 <span class="handle">本地规则角色</span></li>
         <li><span class="dot professor"></span> 教授 <span class="handle">@profeser_game_bot</span></li>
       </ul>
 
+      <div id="backendBanner" class="banner">后端状态加载中...</div>
       <div id="activeNpc" class="active-npc">当前未锁定角色</div>
+      <div id="memorySummary" class="memory-summary">靠近角色后显示你和该角色的关系摘要。</div>
       <div id="dialogue" class="dialogue">靠近角色开始对话。</div>
 
       <form id="chatForm" class="chat-form">
-        <input id="chatInput" type="text" maxlength="120" placeholder="输入你想对角色说的话..." autocomplete="off" />
+        <input id="chatInput" type="text" maxlength="240" placeholder="输入你想对角色说的话..." autocomplete="off" />
         <button type="submit">发送</button>
       </form>
 
-      <div class="history-title">共享聊天记录（游戏 + Telegram）</div>
+      <div class="history-title">共享聊天记录（游戏主流程，Telegram 为可选接入）</div>
       <div id="chatLog" class="chat-log"></div>
     </aside>
   </div>
