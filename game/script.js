@@ -2,11 +2,9 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const dialogue = document.getElementById('dialogue');
 const activeNpcLabel = document.getElementById('activeNpc');
-const memorySummary = document.getElementById('memorySummary');
 const chatForm = document.getElementById('chatForm');
 const chatInput = document.getElementById('chatInput');
 const chatLog = document.getElementById('chatLog');
-const backendBanner = document.getElementById('backendBanner');
 
 const tileSize = 32;
 const mapCols = 20;
@@ -37,18 +35,10 @@ let activeNpc = null;
 let statusState = { llm: { enabled: false, model: null }, telegram: { enabled: false }, syberRelay: { enabled: false, mode: 'local-agent' }, npcs: {} };
 
 const npcs = [
-  { id: 'merchant', name: '商人', handle: '@busman_game_bot', x: 10 * tileSize + 6, y: 7 * tileSize + 6, color: '#f59e0b', intro: '商人：游戏主流程现在优先走本地 NPC 后端。' },
-  { id: 'engineer', name: '工程师', handle: 'Syber', x: 4 * tileSize + 6, y: 6 * tileSize + 6, color: '#10b981', intro: '工程师：我是 Syber。理想情况会走实时代理，没接通时就由本地后端按我的风格回退。' },
-  { id: 'professor', name: '教授', handle: '@profeser_game_bot', x: 9 * tileSize + 6, y: 3 * tileSize + 6, color: '#8b5cf6', intro: '教授：模型是主智能来源，Telegram 只是附加入口。' }
+  { id: 'merchant', name: '商人', handle: '@busman_game_bot', x: 10 * tileSize + 6, y: 7 * tileSize + 6, color: '#f59e0b', intro: '商人：负责交易、物资、消息。' },
+  { id: 'engineer', name: '工程师', handle: 'Syber', x: 4 * tileSize + 6, y: 6 * tileSize + 6, color: '#10b981', intro: '工程师：我是 Syber。代码、调试、架构问题直接问。' },
+  { id: 'professor', name: '教授', handle: '@profeser_game_bot', x: 9 * tileSize + 6, y: 3 * tileSize + 6, color: '#8b5cf6', intro: '教授：负责规则、设计、叙事分析。' }
 ];
-
-function renderBanner() {
-  const llm = statusState.llm?.enabled ? `模型已连接：${statusState.llm.model}` : '模型未连接：当前使用规则回退';
-  const tg = statusState.telegram?.enabled ? 'Telegram 附加入口：已启用' : 'Telegram 附加入口：未启用';
-  const relay = statusState.syberRelay?.enabled ? `Syber Relay：已启用 (${statusState.syberRelay.mode})` : 'Syber Relay：未接通';
-  backendBanner.className = `banner ${(statusState.llm?.enabled || statusState.syberRelay?.enabled) ? 'ok' : 'warn'}`;
-  backendBanner.textContent = `NPC 后端优先 · ${llm} · ${tg} · ${relay}`;
-}
 
 function appendChat(type, text, source = '') {
   const div = document.createElement('div');
@@ -67,27 +57,14 @@ function renderHistory(items) {
   }
 }
 
-function renderMemory(memory) {
-  if (!memory) {
-    memorySummary.textContent = '靠近角色后显示你和该角色的关系摘要。';
-    return;
-  }
-  memorySummary.textContent = [
-    `关系：${memory.relation || '暂无'}`,
-    `摘要：${memory.summary || '暂无摘要'}`,
-    `标签：${(memory.tags || []).join('、') || '暂无'}`,
-    `最近主题：${memory.lastTopic || '暂无'}`,
-  ].join('\n');
-}
-
 function statusText(npc) {
   if (!npc) return '当前未锁定角色';
   const info = statusState.npcs?.[npc.id] || {};
   const primary = npc.id === 'engineer'
     ? (statusState.syberRelay?.enabled ? `Syber 实时代理(${statusState.syberRelay.mode})` : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : 'Syber 风格规则回退'))
     : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : '规则回退');
-  const tg = info.telegramConnected ? ` / Telegram @${info.telegramName || npc.handle.replace('@', '')}` : ' / Telegram 未接通';
-  return `当前角色：${npc.name} · 主流程:${primary}${tg}`;
+  const tg = info.telegramConnected ? ` / Telegram @${info.telegramName || npc.handle.replace('@', '')}` : '';
+  return `当前角色：${npc.name} · ${primary}${tg}`;
 }
 
 function setNpcStatus(npc) {
@@ -205,12 +182,12 @@ async function loadStatus() {
 async function loadHistory() {
   if (!activeNpc) return;
   try {
-    const response = await fetch(`/api/history?npc=${encodeURIComponent(activeNpc.id)}&playerId=${encodeURIComponent(playerId)}&limit=20`);
+    const response = await fetch(`/api/history?npc=${encodeURIComponent(activeNpc.id)}&playerId=${encodeURIComponent(playerId)}&limit=20`, { cache: 'no-store' });
+    if (!response.ok) return;
     const data = await response.json();
     renderHistory(data.items || []);
-    renderMemory(data.memory);
   } catch {
-    appendChat('system', '系统：读取聊天记录失败。', 'GAME');
+    // 静默重试
   }
 }
 
