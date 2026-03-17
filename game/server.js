@@ -144,6 +144,7 @@ function buildStatusPayload() {
     syberRelay: {
       enabled: SYBER_RELAY_ENABLED,
       mode: SYBER_RELAY_MODE,
+      target: SYBER_RELAY_TARGET,
       timeoutMs: SYBER_RELAY_TIMEOUT_MS,
     },
     npcs: Object.fromEntries(Object.entries(npcConfigs).map(([key, npc]) => [key, {
@@ -464,4 +465,6 @@ function serveStatic(res, pathname) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+e((resolve) => setTimeout(resolve, ms));
 }
