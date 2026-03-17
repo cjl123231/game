@@ -186,6 +186,8 @@ async function buildSyberRelayReply(input, source, playerId) {
 
   const prompt = [
     '你是 Syber，本体身份接管 Pixel Town 里的工程师角色。',
+    `游戏代码仓库位置：${PROJECT_ROOT}`,
+    '你可以修改这个游戏仓库里的代码，但范围只限这个目录。',
     '要求：冷静直接，擅长代码、debug、架构、系统设计。',
     `玩家：${playerId}`,
     `来源：${source}`,
