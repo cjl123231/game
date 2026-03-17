@@ -96,7 +96,6 @@ function setNpcStatus(npc) {
     dialogue.textContent = '靠近角色开始对话。';
     chatInput.placeholder = '先靠近一个角色，再输入对话内容...';
     renderHistory([]);
-    renderMemory(null);
     return;
   }
   activeNpcLabel.textContent = statusText(npc);
@@ -235,7 +234,6 @@ chatForm.addEventListener('submit', async (e) => {
     const data = await response.json();
     if (!data.ok) throw new Error(data.error || 'chat failed');
     dialogue.textContent = `${activeNpc.name} 已通过 ${data.via} 回复。`;
-    renderMemory(data.memory);
     await loadHistory();
     await loadStatus();
   } catch (error) {

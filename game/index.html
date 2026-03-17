@@ -10,25 +10,21 @@
   <div class="shell">
     <div class="game-panel">
       <canvas id="game" width="640" height="480" aria-label="pixel map game"></canvas>
-      <div class="hud">
-        <div><strong>Pixel Town</strong></div>
-        <div>移动：方向键</div>
-        <div>互动：靠近角色后在右侧输入对话</div>
-      </div>
     </div>
 
     <aside class="side-panel">
-      <h1>像素地图游戏</h1>
-      <p>新架构：<strong>游戏前端 → 本地 NPC 后端 → 模型 / Telegram / Syber Relay 可选接入</strong></p>
-      <ul>
-        <li><span class="dot merchant"></span> 商人 <span class="handle">@busman_game_bot</span></li>
-        <li><span class="dot engineer"></span> 工程师 <span class="handle">Syber 本人 / fallback</span></li>
-        <li><span class="dot professor"></span> 教授 <span class="handle">@profeser_game_bot</span></li>
-      </ul>
+      <h1>Pixel Town</h1>
 
-      <div id="backendBanner" class="banner">后端状态加载中...</div>
+      <div class="section">
+        <div class="section-title">角色介绍</div>
+        <ul class="npc-list">
+          <li><span class="dot merchant"></span><strong>商人</strong>：负责交易、物资、消息。</li>
+          <li><span class="dot engineer"></span><strong>工程师 / Syber</strong>：负责代码、调试、架构建议。</li>
+          <li><span class="dot professor"></span><strong>教授</strong>：负责规则、设计、叙事分析。</li>
+        </ul>
+      </div>
+
       <div id="activeNpc" class="active-npc">当前未锁定角色</div>
-      <div id="memorySummary" class="memory-summary">靠近角色后显示你和该角色的关系摘要。</div>
       <div id="dialogue" class="dialogue">靠近角色开始对话。</div>
 
       <form id="chatForm" class="chat-form">
@@ -36,7 +32,6 @@
         <button type="submit">发送</button>
       </form>
 
-      <div class="history-title">共享聊天记录（游戏主流程，Telegram / Syber Relay 为可选接入）</div>
       <div id="chatLog" class="chat-log"></div>
     </aside>
   </div>
