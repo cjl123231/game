@@ -7,12 +7,12 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 */3 * * *"
+              "expression": "0 * * * *"
             }
           ]
         }
       },
-      "name": "Every 3 Hours",
+      "name": "Every Hour",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [260, 300]
@@ -30,7 +30,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const now = new Date();\nconst stamp = now.toISOString().slice(0,16).replace('T',' ');\nconst leads = Array.isArray($json.leads) ? $json.leads : [];\nconst top = leads.slice(0, 10);\nconst lines = top.map((l, i) => `${i+1}. [${l.contact_type || 'general'}] ${l.company_name} | ${l.title || 'no title'} | ${l.email || 'no public email'} | ${l.phone || 'no phone'} | ${l.country || 'N/A'}`).join('\\n');\nreturn [{ json: { to: '158342790@qq.com', subject: `[Yanheal 3h Report] ${stamp}`, text: `Hi,\\n\\n这是 n8n 每 3 小时发送一次的提纯联系人报告。\\n\\n时间：${stamp}\\n线索数量：${leads.length}\\n\\nContacts:\\n${lines || '这轮暂无线索'}\\n\\nRegards,\\nAuto Lead Finder` } }];"
+        "jsCode": "const EMAIL_RE = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$/i;\nconst now = new Date();\nconst stamp = now.toISOString().slice(0,16).replace('T',' ');\nconst leads = (Array.isArray($json.leads) ? $json.leads : []).filter(l => { const e = (l.email || '').trim(); return e && !e.includes('[email') && !e.includes('protected]') && EMAIL_RE.test(e); });\nconst top = leads.slice(0, 10);\nif (top.length < 3) { return []; }\nconst lines = top.map((l, i) => `${i+1}. [${l.contact_type || 'general'}] ${l.company_name} | ${l.title || 'no title'} | ${l.email} | ${l.country || 'N/A'}`).join('\\n');\nreturn [{ json: { to: '158342790@qq.com', subject: `[Yanheal Leads Hourly Batch] ${stamp}`, text: `Hi,\\n\\n这是每小时运行一次、按产量优先整理的联系人报告。\\n\\n时间：${stamp}\\n有效联系人数量：${top.length}\\n\\nContacts:\\n${lines}\\n\\nRegards,\\nAuto Lead Finder` } }];"
       },
       "name": "Build Payload",
       "type": "n8n-nodes-base.code",
@@ -53,7 +53,7 @@
     }
   ],
   "connections": {
-    "Every 3 Hours": {"main": [[{ "node": "Get Latest Leads", "type": "main", "index": 0 }]]},
+    "Every Hour": {"main": [[{ "node": "Get Latest Leads", "type": "main", "index": 0 }]]},
     "Get Latest Leads": {"main": [[{ "node": "Build Payload", "type": "main", "index": 0 }]]},
     "Build Payload": {"main": [[{ "node": "Send Via Local Mailer", "type": "main", "index": 0 }]]}
   },

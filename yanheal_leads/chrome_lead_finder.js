@@ -87,25 +87,26 @@ async function main() {
 
 function buildQueries(cfg) {
   const aliases = [cfg.product.name, ...(cfg.product.aliases || [])];
-  const customerTypes = cfg.product.customerTypes || [];
   const countries = [
     ...(cfg.product.priorityCountries || []),
     ...(cfg.product.secondaryCountries || []),
   ];
-  const extraTerms = cfg.search?.extraTerms || ['supplier', 'exporter', 'chemical distributor'];
-  const roleTerms = ['procurement', 'purchasing', 'buyer', 'sourcing', 'technical', 'application engineer', 'r&d'];
   const queries = [];
+  const highYield = cfg.search?.taskPool || [];
+
+  for (const q of highYield) queries.push(q);
+
   for (const alias of aliases.slice(0, 4)) {
-    for (const type of customerTypes.slice(0, 5)) queries.push(`${alias} ${type}`);
-    for (const term of extraTerms.slice(0, 5)) queries.push(`${alias} ${term}`);
     for (const country of countries.slice(0, 10)) {
-      queries.push(`${alias} distributor ${country}`);
-      queries.push(`${alias} importer ${country}`);
-      queries.push(`${alias} supplier ${country}`);
-      queries.push(`${alias} raw material supplier ${country}`);
-      for (const role of roleTerms.slice(0, 5)) {
-        queries.push(`${alias} ${role} ${country}`);
-      }
+      queries.push(`${alias} distributor ${country} email`);
+      queries.push(`${alias} supplier ${country} email`);
+      queries.push(`${alias} importer ${country} email`);
+      queries.push(`${alias} wholesaler ${country} email`);
+      queries.push(`${alias} contact ${country}`);
+      queries.push(`${alias} export sales ${country}`);
+      queries.push(`${alias} chemical distributor ${country} email`);
+      queries.push(`${alias} coatings raw materials ${country} email`);
+      queries.push(`site:.com/contact ${alias} ${country}`);
     }
   }
   return [...new Set(queries)];

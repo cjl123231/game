@@ -36,18 +36,43 @@
     "channel": "chrome"
   },
   "search": {
-    "maxQueries": 30,
-    "resultsPerQuery": 6,
+    "maxQueries": 80,
+    "resultsPerQuery": 8,
     "extraTerms": [
       "supplier",
       "exporter",
       "chemical distributor",
-      "procurement",
-      "purchasing"
+      "sales",
+      "export sales",
+      "contact",
+      "email",
+      "wholesaler"
+    ],
+    "taskPool": [
+      "ceramic microspheres supplier India email",
+      "construction chemicals distributor India email",
+      "refractory materials supplier India email",
+      "paint raw materials supplier India email",
+      "site:.in contact construction chemicals email",
+      "site:indiamart.com ceramic microspheres supplier email",
+      "chemical distributor Indonesia email",
+      "construction chemicals supplier Indonesia email",
+      "raw material supplier Indonesia email",
+      "paint raw materials distributor Indonesia email",
+      "site:.id contact chemical distributor email",
+      "site:tender-indonesia.com chemical company email",
+      "chemical distributor Russia email",
+      "industrial materials supplier Russia email",
+      "refractory materials Russia email",
+      "coatings raw materials Russia email",
+      "site:.ru контакты chemical supplier email",
+      "silicate microspheres distributor UAE email",
+      "construction chemicals supplier Germany email",
+      "ceramic microspheres supplier Italy email"
     ]
   },
   "report": {
-    "minScore": 45,
+    "minScore": 35,
     "outputDir": "output"
   }
 }
