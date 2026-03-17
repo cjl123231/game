@@ -193,13 +193,12 @@ function render() {
 
 async function loadStatus() {
   try {
-    const response = await fetch('/api/status');
+    const response = await fetch('/api/status', { cache: 'no-store' });
+    if (!response.ok) return;
     statusState = await response.json();
-    renderBanner();
     if (activeNpc) activeNpcLabel.textContent = statusText(activeNpc);
   } catch {
-    backendBanner.className = 'banner bad';
-    backendBanner.textContent = '后端未连接。请先启动 Node 服务。';
+    dialogue.textContent = '后端未连接。请先启动 Node 服务。';
   }
 }
 
@@ -259,4 +258,7 @@ function loop() {
 setNpcStatus(null);
 loadStatus();
 loop();
-setInterval(() => { loadStatus(); loadHistory(); }, 3000);
+setInterval(() => {
+  loadStatus();
+  loadHistory();
+}, 3000);
