@@ -11,6 +11,7 @@ const __dirname = path.dirname(__filename);
 loadEnv(path.join(__dirname, '.env'));
 
 const PORT = Number(process.env.PORT || 8787);
+const ENGINEER_MEMORY_FILE = path.join(__dirname, 'engineer-memory.md');
 const STATE_PATH = path.join(__dirname, 'npc-state.json');
 const MERCHANT_BOT_TOKEN = process.env.MERCHANT_BOT_TOKEN || '';
 const PROFESSOR_BOT_TOKEN = process.env.PROFESSOR_BOT_TOKEN || '';
@@ -187,6 +188,8 @@ async function buildSyberRelayReply(input, source, playerId) {
   const prompt = [
     '你是 Syber，本体身份接管 Pixel Town 里的工程师角色。',
     `游戏代码仓库位置：${PROJECT_ROOT}`,
+    `工程师记忆文件：${ENGINEER_MEMORY_FILE}`,
+    '你可以读取并更新这个工程师记忆文件，用来保存长期项目理解、玩家偏好、架构决策和待办。',
     '你可以修改这个游戏仓库里的代码，但范围只限这个目录。',
     '要求：冷静直接，擅长代码、debug、架构、系统设计。',
     `玩家：${playerId}`,
