@@ -11,6 +11,7 @@ const __dirname = path.dirname(__filename);
 loadEnv(path.join(__dirname, '.env'));
 
 const PORT = Number(process.env.PORT || 8787);
+const PROJECT_ROOT = __dirname;
 const ENGINEER_MEMORY_FILE = path.join(__dirname, 'engineer-memory.md');
 const STATE_PATH = path.join(__dirname, 'npc-state.json');
 const MERCHANT_BOT_TOKEN = process.env.MERCHANT_BOT_TOKEN || '';
