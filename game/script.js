@@ -196,6 +196,13 @@ function updateNpcAI(npcId, dt) {
         ai.avoidY = vy / len;
         ai.avoidUntil = ai.chatUntil + 1800;
 
+        if (npcId === 'engineer') {
+          const partnerLine = partnerLineForEngineer(p.id);
+          if (partnerLine) appendChat('npc', partnerLine, 'AMBIENT');
+          engineerAmbientSpeak(p.id);
+          return;
+        }
+
         const lines = encounterDialogue(npcId, p.id);
         if (!lines) return;
         if (!activeNpc || activeNpc.id === npcId) {
@@ -333,6 +340,47 @@ chatForm.addEventListener('submit', async (e) => {
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ npc: activeNpc.id, text, source: 'game', playerId })
+    });
+    const data = await response.json();
+    if (!data.ok) throw new Error(data.error || 'chat failed');
+    dialogue.textContent = `${activeNpc.name} 已通过 ${data.via} 回复。`;
+    await loadHistory();
+    await loadStatus();
+  } catch (error) {
+    appendChat('system', `系统：对话失败：${error.message}`, 'GAME');
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  keys[e.key] = true;
+  keys[e.key.toLowerCase?.() || e.key] = true;
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.key] = false;
+  keys[e.key.toLowerCase?.() || e.key] = false;
+});
+
+let lastFrameAt = nowMs();
+function loop() {
+  const t = nowMs();
+  const dt = Math.min(32, Math.max(0, t - lastFrameAt)) / 16.6667; // ~60fps normalized
+  lastFrameAt = t;
+
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+setNpcStatus(null);
+loadStatus();
+loop();
+setInterval(() => {
+  loadStatus();
+  loadHistory();
+}, 3000);
+    method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ npc: activeNpc.id, text, source: 'game', playerId })
     });
