@@ -20,7 +20,8 @@ const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').r
 const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
 const TELEGRAM_ENABLED = process.env.TELEGRAM_ENABLED === '1';
 const SYBER_RELAY_ENABLED = process.env.SYBER_RELAY_ENABLED === '1';
-const SYBER_RELAY_MODE = process.env.SYBER_RELAY_MODE || 'local-agent';
+const SYBER_RELAY_MODE = process.env.SYBER_RELAY_MODE || 'gateway-session';
+const SYBER_RELAY_SESSION_ID = process.env.SYBER_RELAY_SESSION_ID || '';
 const SYBER_RELAY_TARGET = process.env.SYBER_RELAY_TARGET || '+15555550123';
 const SYBER_RELAY_TIMEOUT_MS = Number(process.env.SYBER_RELAY_TIMEOUT_MS || 12000);
 const execFileAsync = promisify(execFile);
