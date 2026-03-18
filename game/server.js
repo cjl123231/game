@@ -146,6 +146,7 @@ function buildStatusPayload() {
     syberRelay: {
       enabled: SYBER_RELAY_ENABLED,
       mode: SYBER_RELAY_MODE,
+      sessionId: SYBER_RELAY_SESSION_ID || null,
       target: SYBER_RELAY_TARGET,
       timeoutMs: SYBER_RELAY_TIMEOUT_MS,
     },
@@ -181,7 +182,7 @@ async function generateNpcReply(npcId, input, source, playerId) {
 }
 
 async function buildSyberRelayReply(input, source, playerId) {
-  if (SYBER_RELAY_MODE !== 'local-agent') {
+  if (!['local-agent', 'gateway-session'].includes(SYBER_RELAY_MODE)) {
     throw new Error(`Unsupported Syber relay mode: ${SYBER_RELAY_MODE}`);
   }
 
@@ -198,17 +199,16 @@ async function buildSyberRelayReply(input, source, playerId) {
     '请只输出工程师要对玩家说的话，不要解释系统实现，不要加前缀。最多 3 句。'
   ].join('\n');
 
-  const { stdout } = await execFileAsync('openclaw', [
-    'agent',
-    '--local',
-    '--to',
-    SYBER_RELAY_TARGET,
-    '--message',
-    prompt,
-    '--json',
-    '--timeout',
-    String(Math.max(5, Math.ceil(SYBER_RELAY_TIMEOUT_MS / 1000)))
-  ], {
+  const agentArgs = ['agent'];
+  if (SYBER_RELAY_MODE === 'local-agent') {
+    agentArgs.push('--local', '--to', SYBER_RELAY_TARGET);
+  } else {
+    if (!SYBER_RELAY_SESSION_ID) throw new Error('Missing SYBER_RELAY_SESSION_ID for gateway-session relay');
+    agentArgs.push('--session-id', SYBER_RELAY_SESSION_ID);
+  }
+  agentArgs.push('--message', prompt, '--json', '--timeout', String(Math.max(5, Math.ceil(SYBER_RELAY_TIMEOUT_MS / 1000))));
+
+  const { stdout } = await execFileAsync('openclaw', agentArgs, {
     cwd: __dirname,
     timeout: SYBER_RELAY_TIMEOUT_MS,
     maxBuffer: 1024 * 1024,
