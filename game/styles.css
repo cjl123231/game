@@ -1,7 +1,8 @@
 :root {
-  --bg: #111827;
-  --panel: #1f2937;
-  --line: #374151;
+  /* Purple theme */
+  --bg: #24003f;
+  --panel: #12062a;
+  --line: #4c2a72;
   --text: #f9fafb;
   --accent: #fbbf24;
 }
@@ -10,7 +11,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(180deg, #0b1020, #111827);
+  background: linear-gradient(180deg, #5b21b6, var(--bg));
   color: var(--text);
   font-family: "Courier New", monospace;
   display: grid;
@@ -141,6 +142,7 @@ h1 {
 .merchant { background: #f59e0b; }
 .engineer { background: #10b981; }
 .professor { background: #8b5cf6; }
+.player { background: #ef4444; }
 
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }

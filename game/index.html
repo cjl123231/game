@@ -16,19 +16,18 @@
       <h1>Pixel Town</h1>
 
       <div class="section">
-        <div class="section-title">角色介绍</div>
+        <div class="section-title">角色</div>
         <ul class="npc-list">
-          <li><span class="dot merchant"></span><strong>商人</strong>：负责交易、物资、消息。</li>
-          <li><span class="dot engineer"></span><strong>工程师 / Syber</strong>：负责代码、调试、架构建议。</li>
-          <li><span class="dot professor"></span><strong>教授</strong>：负责规则、设计、叙事分析。</li>
+          <li><span class="dot engineer"></span><strong>工程师 / Syber</strong>：代码、调试、架构建议。</li>
+          <li><span class="dot player"></span><strong>玩家</strong>：你。</li>
         </ul>
       </div>
 
       <div id="activeNpc" class="active-npc">当前未锁定角色</div>
-      <div id="dialogue" class="dialogue">靠近角色开始对话。</div>
+      <div id="dialogue" class="dialogue">靠近工程师开始对话。</div>
 
       <form id="chatForm" class="chat-form">
-        <input id="chatInput" type="text" maxlength="240" placeholder="输入你想对角色说的话..." autocomplete="off" />
+        <input id="chatInput" type="text" maxlength="240" placeholder="输入你想对工程师说的话..." autocomplete="off" />
         <button type="submit">发送</button>
       </form>
 

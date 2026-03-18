@@ -32,36 +32,31 @@ const map = [
 const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color: '#ef4444' };
 const keys = {};
 let activeNpc = null;
-let statusState = { llm: { enabled: false, model: null }, telegram: { enabled: false }, syberRelay: { enabled: false, mode: 'local-agent' }, npcs: {} };
+let statusState = { syberRelay: { enabled: false, mode: 'local-agent' }, npcs: {} };
 
-const npcs = [
-  { id: 'merchant', name: '商人', handle: '@busman_game_bot', x: 10 * tileSize + 6, y: 7 * tileSize + 6, color: '#f59e0b', intro: '商人：负责交易、物资、消息。', size: 20 },
-  // Spawn engineer on a guaranteed walkable grass tile (avoid spawning inside blocked tiles like houses/trees)
-  { id: 'engineer', name: '工程师', handle: 'Syber', x: 6 * tileSize + 6, y: 11 * tileSize + 6, color: '#10b981', intro: '工程师：我是 Syber。代码、调试、架构问题直接问。', size: 20 },
-  { id: 'professor', name: '教授', handle: '@profeser_game_bot', x: 9 * tileSize + 6, y: 3 * tileSize + 6, color: '#8b5cf6', intro: '教授：负责规则、设计、叙事分析。', size: 20 }
-];
+// Only one NPC in game: engineer (Syber)
+const engineer = {
+  id: 'engineer',
+  name: '工程师',
+  handle: 'Syber',
+  x: 6 * tileSize + 6,
+  y: 11 * tileSize + 6,
+  size: 20,
+  color: '#10b981',
+  intro: '工程师：我是 Syber。代码、调试、架构问题直接问。'
+};
 
-// NPC AI: wander + stop to chat when meeting other characters
-function makeNpcAI(speed) {
-  return {
-    speed,
-    dirX: 0,
-    dirY: 0,
-    nextTurnAt: 0,
-    chatUntil: 0,
-    lastPartnerId: null,
-    cooldownUntil: 0,
-    // after a chat, force separation for a short time
-    avoidUntil: 0,
-    avoidX: 0,
-    avoidY: 0,
-  };
-}
-
-const npcAI = {
-  merchant: makeNpcAI(1.05),
-  engineer: { ...makeNpcAI(1.25), pending: false },
-  professor: makeNpcAI(0.95),
+const engineerAI = {
+  speed: 1.25,
+  dirX: 0,
+  dirY: 0,
+  nextTurnAt: 0,
+  chatUntil: 0,
+  cooldownUntil: 0,
+  avoidUntil: 0,
+  avoidX: 0,
+  avoidY: 0,
+  pending: false,
 };
 
 function nowMs() {
@@ -79,33 +74,21 @@ function appendChat(type, text, source = '') {
 function renderHistory(items) {
   chatLog.innerHTML = '';
   for (const item of items) {
-    const source = item.source === 'telegram' ? 'TG' : item.source === 'game' ? 'GAME' : item.source;
+    const source = item.source === 'game' ? 'GAME' : item.source;
     const text = item.role === 'player' ? `${item.who}：${item.text}` : item.text;
     appendChat(item.role === 'player' ? 'player' : 'npc', text, source);
   }
 }
 
-function statusText(npc) {
-  if (!npc) return '当前未锁定角色';
-  const info = statusState.npcs?.[npc.id] || {};
-  const primary = npc.id === 'engineer'
-    ? (statusState.syberRelay?.enabled ? `Syber 实时代理(${statusState.syberRelay.mode})` : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : 'Syber 风格规则回退'))
-    : (statusState.llm?.enabled ? `模型 ${statusState.llm.model}` : '规则回退');
-  const tg = info.telegramConnected ? ` / Telegram @${info.telegramName || npc.handle.replace('@', '')}` : '';
-  return `当前角色：${npc.name} · ${primary}${tg}`;
+function statusText() {
+  const primary = statusState.syberRelay?.enabled ? `Syber 实时代理(${statusState.syberRelay.mode})` : 'Syber 未连接';
+  return `当前角色：工程师 · ${primary}`;
 }
 
-function setNpcStatus(npc) {
-  if (!npc) {
-    activeNpcLabel.textContent = '当前未锁定角色';
-    dialogue.textContent = '靠近角色开始对话。';
-    chatInput.placeholder = '先靠近一个角色，再输入对话内容...';
-    renderHistory([]);
-    return;
-  }
-  activeNpcLabel.textContent = statusText(npc);
-  dialogue.textContent = npc.intro;
-  chatInput.placeholder = `对 ${npc.name} 说点什么...`;
+function setNpcStatus() {
+  activeNpcLabel.textContent = statusText();
+  dialogue.textContent = engineer.intro;
+  chatInput.placeholder = '输入你想对工程师说的话...';
   loadHistory();
 }
 
@@ -139,91 +122,67 @@ function chooseRandomDir(ai) {
   ai.dirY = dy / len;
 }
 
-function encounterDialogue(speakerId, partnerId) {
-  if (speakerId === 'engineer') {
-    if (partnerId === 'merchant') return '工程师：你这摊位库存要做成结构化，不然迟早炸。\n商人：少废话，能卖就行。';
-    if (partnerId === 'professor') return '工程师：规则要能跑通，不然全是空谈。\n教授：规则也需要解释性，否则玩家无法学习。';
-    if (partnerId === 'player') return '工程师：需要我改代码，还是先定位报错？';
+async function engineerAmbientHello() {
+  const t = nowMs();
+  if (engineerAI.pending || t < engineerAI.cooldownUntil) return;
+  engineerAI.pending = true;
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ npc: 'engineer', text: '玩家靠近了你，请主动简短打招呼并问要解决什么技术问题。最多2句。', source: 'ambient', playerId })
+    });
+    const data = await response.json();
+    if (data?.ok) {
+      const line = `工程师：${data.reply}`;
+      dialogue.textContent = line;
+      appendChat('npc', line, 'AMBIENT');
+    }
+  } catch {
+    // ignore
+  } finally {
+    engineerAI.pending = false;
   }
-  if (speakerId === 'merchant') {
-    if (partnerId === 'engineer') return '商人：工程师，别光说，给我搞个自动补货系统。\n工程师：先定义数据结构。';
-    if (partnerId === 'professor') return '商人：教授，少讲大道理，能不能多来点客流？\n教授：规则会塑造行为。';
-    if (partnerId === 'player') return '商人：路过就别空手，买点补给。';
-  }
-  if (speakerId === 'professor') {
-    if (partnerId === 'engineer') return '教授：工程师，你的系统缺少解释层。\n工程师：先跑起来再说。';
-    if (partnerId === 'merchant') return '教授：商人，你卖的是物资，玩家买的是确定性。\n商人：听不懂，但挺贵的感觉。';
-    if (partnerId === 'player') return '教授：你想讨论规则、设计，还是叙事？';
-  }
-  return '……';
 }
 
-function updateNpcAI(npcId, dt) {
-  const ai = npcAI[npcId];
-  const npc = npcs.find((n) => n.id === npcId);
-  if (!ai || !npc) return;
-
+function updateEngineerAI(dt) {
   const t = nowMs();
-  // If chatting, stay still
-  if (t < ai.chatUntil) return;
 
-  // After-chat separation: move away from last partner for a moment
-  if (t < ai.avoidUntil) {
-    moveEntity(npc, ai.avoidX * ai.speed * dt, ai.avoidY * ai.speed * dt);
+  if (t < engineerAI.chatUntil) return;
+
+  if (t < engineerAI.avoidUntil) {
+    moveEntity(engineer, engineerAI.avoidX * engineerAI.speed * dt, engineerAI.avoidY * engineerAI.speed * dt);
     return;
   }
 
-  const partners = [
-    { id: 'merchant', ref: npcs.find((n) => n.id === 'merchant') },
-    { id: 'engineer', ref: npcs.find((n) => n.id === 'engineer') },
-    { id: 'professor', ref: npcs.find((n) => n.id === 'professor') },
-    { id: 'player', ref: player },
-  ].filter((p) => p.ref && p.id !== npcId);
-
-  for (const p of partners) {
-    const dist = Math.hypot(npc.x - p.ref.x, npc.y - p.ref.y);
-    if (dist < 34) {
-      if (t >= ai.cooldownUntil || ai.lastPartnerId !== p.id) {
-        ai.lastPartnerId = p.id;
-        ai.chatUntil = t + 2200;
-        ai.cooldownUntil = t + 5200;
-
-        // After one dialogue round, force them to separate
-        const vx = npc.x - p.ref.x;
-        const vy = npc.y - p.ref.y;
-        const len = Math.hypot(vx, vy) || 1;
-        ai.avoidX = vx / len;
-        ai.avoidY = vy / len;
-        ai.avoidUntil = ai.chatUntil + 1800;
-
-        if (npcId === 'engineer') {
-          const partnerLine = partnerLineForEngineer(p.id);
-          if (partnerLine) appendChat('npc', partnerLine, 'AMBIENT');
-          engineerAmbientSpeak(p.id);
-          return;
-        }
-
-        const lines = encounterDialogue(npcId, p.id);
-        if (!lines) return;
-        if (!activeNpc || activeNpc.id === npcId) {
-          dialogue.textContent = lines;
-        }
-        appendChat('npc', lines, 'AMBIENT');
-      }
-      return;
+  // Encounter player
+  const dist = Math.hypot(engineer.x - player.x, engineer.y - player.y);
+  if (dist < 34) {
+    if (t >= engineerAI.cooldownUntil) {
+      engineerAI.chatUntil = t + 1800;
+      engineerAI.cooldownUntil = t + 5000;
+      // move away after greeting
+      const vx = engineer.x - player.x;
+      const vy = engineer.y - player.y;
+      const len = Math.hypot(vx, vy) || 1;
+      engineerAI.avoidX = vx / len;
+      engineerAI.avoidY = vy / len;
+      engineerAI.avoidUntil = engineerAI.chatUntil + 1600;
+      engineerAmbientHello();
     }
+    return;
   }
 
-  if (t >= ai.nextTurnAt) {
-    chooseRandomDir(ai);
-    ai.nextTurnAt = t + 1000 + Math.random() * 1400;
+  // Wander
+  if (t >= engineerAI.nextTurnAt) {
+    chooseRandomDir(engineerAI);
+    engineerAI.nextTurnAt = t + 1000 + Math.random() * 1400;
   }
 
-  moveEntity(npc, ai.dirX * ai.speed * dt, ai.dirY * ai.speed * dt);
+  moveEntity(engineer, engineerAI.dirX * engineerAI.speed * dt, engineerAI.dirY * engineerAI.speed * dt);
 }
 
 function update(dt) {
-  // Player movement
   let dx = 0, dy = 0;
   if (keys.ArrowUp) dy -= player.speed;
   if (keys.ArrowDown) dy += player.speed;
@@ -231,24 +190,16 @@ function update(dt) {
   if (keys.ArrowRight) dx += player.speed;
   moveEntity(player, dx, dy);
 
-  // NPC movement + encounters
-  updateNpcAI('merchant', dt);
-  updateNpcAI('engineer', dt);
-  updateNpcAI('professor', dt);
+  updateEngineerAI(dt);
 
-  // Active NPC selection: closest to player
-  let nearestNpc = null;
-  let nearest = Infinity;
-  for (const npc of npcs) {
-    const dist = Math.hypot(player.x - npc.x, player.y - npc.y);
-    if (dist < 42 && dist < nearest) {
-      nearest = dist;
-      nearestNpc = npc;
-    }
-  }
-  if (nearestNpc?.id !== activeNpc?.id) {
-    activeNpc = nearestNpc;
-    setNpcStatus(activeNpc);
+  // Active NPC selection: only engineer
+  const dist = Math.hypot(player.x - engineer.x, player.y - engineer.y);
+  activeNpc = dist < 42 ? engineer : null;
+  if (activeNpc) {
+    activeNpcLabel.textContent = statusText();
+  } else {
+    activeNpcLabel.textContent = '当前未锁定角色';
+    dialogue.textContent = '靠近工程师开始对话。';
   }
 }
 
@@ -294,10 +245,12 @@ function drawCharacter(x, y, color, headColor = '#fde68a') {
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (let y = 0; y < mapRows; y++) for (let x = 0; x < mapCols; x++) drawTile(x, y, map[y][x]);
-  for (const npc of npcs) {
-    drawCharacter(npc.x, npc.y, npc.color);
-    ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText(npc.name, npc.x - 8, npc.y - 6);
-  }
+
+  // engineer
+  drawCharacter(engineer.x, engineer.y, engineer.color);
+  ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('工程师', engineer.x - 8, engineer.y - 6);
+
+  // player
   drawCharacter(player.x, player.y, player.color, '#fecaca');
   ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('你', player.x + 4, player.y - 6);
 }
@@ -306,22 +259,23 @@ async function loadStatus() {
   try {
     const response = await fetch('/api/status', { cache: 'no-store' });
     if (!response.ok) return;
-    statusState = await response.json();
-    if (activeNpc) activeNpcLabel.textContent = statusText(activeNpc);
+    const data = await response.json();
+    statusState = data;
+    if (activeNpc) activeNpcLabel.textContent = statusText();
   } catch {
-    dialogue.textContent = '后端未连接。请先启动 Node 服务。';
+    // ignore
   }
 }
 
 async function loadHistory() {
   if (!activeNpc) return;
   try {
-    const response = await fetch(`/api/history?npc=${encodeURIComponent(activeNpc.id)}&playerId=${encodeURIComponent(playerId)}&limit=20`, { cache: 'no-store' });
+    const response = await fetch(`/api/history?npc=engineer&playerId=${encodeURIComponent(playerId)}&limit=20`, { cache: 'no-store' });
     if (!response.ok) return;
     const data = await response.json();
     renderHistory(data.items || []);
   } catch {
-    // 静默重试
+    // ignore
   }
 }
 
@@ -330,7 +284,7 @@ chatForm.addEventListener('submit', async (e) => {
   const text = chatInput.value.trim();
   if (!text) return;
   if (!activeNpc) {
-    appendChat('system', '系统：你附近没有角色。先走近他们。', 'GAME');
+    appendChat('system', '系统：先靠近工程师。', 'GAME');
     chatInput.value = '';
     return;
   }
@@ -341,11 +295,11 @@ chatForm.addEventListener('submit', async (e) => {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ npc: activeNpc.id, text, source: 'game', playerId })
+      body: JSON.stringify({ npc: 'engineer', text, source: 'game', playerId })
     });
     const data = await response.json();
     if (!data.ok) throw new Error(data.error || 'chat failed');
-    dialogue.textContent = `${activeNpc.name} 已通过 ${data.via} 回复。`;
+    dialogue.textContent = `工程师 已通过 ${data.via} 回复。`;
     await loadHistory();
     await loadStatus();
   } catch (error) {
@@ -365,18 +319,17 @@ window.addEventListener('keyup', (e) => {
 let lastFrameAt = nowMs();
 function loop() {
   const t = nowMs();
-  const dt = Math.min(32, Math.max(0, t - lastFrameAt)) / 16.6667; // ~60fps normalized
+  const dt = Math.min(32, Math.max(0, t - lastFrameAt)) / 16.6667;
   lastFrameAt = t;
-
   update(dt);
   render();
   requestAnimationFrame(loop);
 }
 
-setNpcStatus(null);
+setNpcStatus();
 loadStatus();
 loop();
 setInterval(() => {
   loadStatus();
   loadHistory();
-}, 3000);
+}, 1500);
