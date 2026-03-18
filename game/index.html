@@ -18,8 +18,8 @@
       <div class="section">
         <div class="section-title">角色</div>
         <ul class="npc-list">
-          <li><span class="dot engineer"></span><strong>工程师 / Syber</strong>：代码、调试、架构建议。</li>
-          <li><span class="dot player"></span><strong>玩家</strong>：你。</li>
+          <li><span class="dot engineer"></span><strong>工程师 / Syber</strong>：表情包沟通模式</li>
+          <li><span class="dot player"></span><strong>玩家</strong>：你</li>
         </ul>
       </div>
 
@@ -27,9 +27,10 @@
       <div id="dialogue" class="dialogue">靠近工程师开始对话。</div>
 
       <form id="chatForm" class="chat-form">
-        <input id="chatInput" type="text" maxlength="240" placeholder="输入你想对工程师说的话..." autocomplete="off" />
+        <select id="emojiSelect" class="emoji-select" aria-label="emoji picker"></select>
         <button type="submit">发送</button>
       </form>
+      <div class="hint">说明：只能用系统表情包沟通（无法输入文字）。</div>
 
       <div id="chatLog" class="chat-log"></div>
     </aside>

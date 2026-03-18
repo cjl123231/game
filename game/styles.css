@@ -91,6 +91,12 @@ h1 {
   gap: 8px;
 }
 
+.hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
 .chat-form input {
   flex: 1;
   background: #0b1220;
