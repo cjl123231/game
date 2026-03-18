@@ -313,10 +313,3 @@ joinRoom().then(() => {
   setInterval(pollPlayers, 1000);
 });
 loop();
-= '当前未锁定角色';
-dialogue.textContent = '靠近工程师开始对话。';
-joinRoom().then(() => {
-  pollPlayers();
-  setInterval(pollPlayers, 1000);
-});
-loop();
