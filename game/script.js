@@ -56,7 +56,7 @@ function makeNpcAI(speed) {
 
 const npcAI = {
   merchant: makeNpcAI(1.05),
-  engineer: makeNpcAI(1.25),
+  engineer: { ...makeNpcAI(1.25), pending: false },
   professor: makeNpcAI(0.95),
 };
 
@@ -331,6 +331,44 @@ window.addEventListener('keydown', (e) => {
   keys[e.key.toLowerCase?.() || e.key] = true;
 });
 window.addEventListener('keyup', (e) => {
+  keys[e.key] = false;
+  keys[e.key.toLowerCase?.() || e.key] = false;
+});
+
+let lastFrameAt = nowMs();
+function loop() {
+  const t = nowMs();
+  const dt = Math.min(32, Math.max(0, t - lastFrameAt)) / 16.6667; // ~60fps normalized
+  lastFrameAt = t;
+
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+setNpcStatus(null);
+loadStatus();
+loop();
+setInterval(() => {
+  loadStatus();
+  loadHistory();
+}, 3000);
+6.6667; // ~60fps normalized
+  lastFrameAt = t;
+
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+setNpcStatus(null);
+loadStatus();
+loop();
+setInterval(() => {
+  loadStatus();
+  loadHistory();
+}, 3000);
+addEventListener('keyup', (e) => {
   keys[e.key] = false;
   keys[e.key.toLowerCase?.() || e.key] = false;
 });
