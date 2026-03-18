@@ -180,7 +180,7 @@ function render() {
   ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('你', player.x + 4, player.y - 6);
 }
 
-chatForm.addEventListener('submit', (e) => {
+chatForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!nearEngineer) {
     appendChat('system', '系统', '先靠近工程师');
@@ -196,11 +196,29 @@ chatForm.addEventListener('submit', (e) => {
 
   const outgoing = emojis.join('');
   emojiInput.value = '';
-
   appendChat('player', '你', outgoing);
-  const reply = engineerReply(emojis);
-  appendChat('npc', '工程师', reply);
-  dialogue.textContent = '表情包已发送。';
+
+  // Ask engineer (Syber relay) to infer meaning and reply with emoji-only.
+  try {
+    const prompt = `玩家发送的表情序列是：${outgoing}\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。`;
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ npc: 'engineer', text: prompt, source: 'emoji-only', playerId: 'Vincent' })
+    });
+    const data = await response.json();
+    if (!data?.ok) throw new Error(data?.error || 'chat failed');
+
+    const replyEmojis = extractEmojis(String(data.reply || ''));
+    const reply = replyEmojis.length ? replyEmojis.join('') : engineerReply(emojis); // last-resort fallback
+    appendChat('npc', '工程师', reply);
+    dialogue.textContent = '表情包已发送。';
+  } catch {
+    // Fallback: local heuristic
+    const reply = engineerReply(emojis);
+    appendChat('npc', '工程师', reply);
+    dialogue.textContent = '表情包已发送（fallback）。';
+  }
 });
 
 window.addEventListener('keydown', (e) => {

@@ -219,7 +219,9 @@ async function buildSyberRelayReply(input, source, playerId) {
     `玩家：${playerId}`,
     `来源：${source}`,
     `玩家消息：${input}`,
-    '请只输出工程师要对玩家说的话，不要解释系统实现，不要加前缀。最多 3 句。'
+    source === 'emoji-only'
+      ? '约束：你必须只输出 1-3 个表情包作为回复；不要输出任何文字、标点、空格或换行。'
+      : '请只输出工程师要对玩家说的话，不要解释系统实现，不要加前缀。最多 3 句。'
   ].join('\n');
 
   const agentArgs = ['agent'];
