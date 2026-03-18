@@ -20,9 +20,12 @@ const LLM_API_KEY = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY || '';
 const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
 const TELEGRAM_ENABLED = process.env.TELEGRAM_ENABLED === '1';
-const SYBER_RELAY_ENABLED = process.env.SYBER_RELAY_ENABLED === '1';
+
+// Syber engineer relay: by default, route engineer NPC replies through the running OpenClaw Gateway
+// session so “chat with engineer” == “chat with this bot”. Disable by setting SYBER_RELAY_ENABLED=0.
+const SYBER_RELAY_ENABLED = process.env.SYBER_RELAY_ENABLED !== '0';
 const SYBER_RELAY_MODE = process.env.SYBER_RELAY_MODE || 'gateway-session';
-const SYBER_RELAY_SESSION_ID = process.env.SYBER_RELAY_SESSION_ID || '';
+const SYBER_RELAY_SESSION_ID = process.env.SYBER_RELAY_SESSION_ID || 'agent:main:main';
 const SYBER_RELAY_TARGET = process.env.SYBER_RELAY_TARGET || '+15555550123';
 const SYBER_RELAY_TIMEOUT_MS = Number(process.env.SYBER_RELAY_TIMEOUT_MS || 12000);
 const execFileAsync = promisify(execFile);
@@ -163,10 +166,19 @@ function buildStatusPayload() {
 }
 
 async function generateNpcReply(npcId, input, source, playerId) {
-  if (npcId === 'engineer' && SYBER_RELAY_ENABLED) {
+  // Engineer must ONLY be answered by Syber relay (no rule-engine fallback).
+  if (npcId === 'engineer') {
+    if (!SYBER_RELAY_ENABLED) {
+      return {
+        text: '工程师当前未连接到 Syber（relay 关闭）。请开启 SYBER_RELAY_ENABLED 后再试。',
+        via: 'engineer-offline',
+      };
+    }
+
     try {
       const text = await buildSyberRelayReply(input, source, playerId);
       if (text) return { text, via: `syber-relay:${SYBER_RELAY_MODE}` };
+      return { text: '工程师已连接，但本次未收到回复。请重试。', via: 'engineer-empty' };
     } catch (error) {
       const extra = [];
       if (error?.code) extra.push(`code=${error.code}`);
@@ -174,6 +186,10 @@ async function generateNpcReply(npcId, input, source, playerId) {
       if (error?.stderr) extra.push(`stderr=${String(error.stderr).slice(0, 500)}`);
       if (error?.stdout) extra.push(`stdout=${String(error.stdout).slice(0, 500)}`);
       console.error('Syber relay failed:', error.message, extra.length ? `| ${extra.join(' | ')}` : '');
+      return {
+        text: '工程师暂时不可用（Syber relay 调用失败）。请稍后重试。',
+        via: 'engineer-relay-failed',
+      };
     }
   }
 
