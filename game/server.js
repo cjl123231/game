@@ -35,7 +35,7 @@ const runtimeState = loadState();
 // In-memory room state for simple multi-player display
 const rooms = {};
 function ensureRoom(room) {
-  rooms[room] ||= { players: {} };
+  rooms[room] ||= { players: {}, ownerPlayerId: null, engineerStatus: 'online' };
   return rooms[room];
 }
 
