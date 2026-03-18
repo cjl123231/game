@@ -31,6 +31,8 @@ const map = [
 
 const room = 'default';
 let playerId = null;
+let isOwner = false;
+let engineerMode = 'online';
 
 const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color: '#ef4444' };
 const engineer = {
@@ -175,13 +177,29 @@ function drawCharacter(x, y, color, headColor = '#fde68a') {
   ctx.fillStyle = '#111827'; ctx.fillRect(x + 5, y + 20, 4, 6); ctx.fillRect(x + 13, y + 20, 4, 6);
 }
 
+function drawSleepingCharacter(x, y, color) {
+  // Draw a simple "lying down" sprite
+  ctx.fillStyle = '#fde68a';
+  ctx.fillRect(x, y + 10, 18, 8); // head
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 18, y + 8, 18, 12); // body
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(x + 26, y + 18, 4, 4);
+  ctx.fillRect(x + 34, y + 18, 4, 4);
+}
+
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (let y = 0; y < mapRows; y++) for (let x = 0; x < mapCols; x++) drawTile(x, y, map[y][x]);
 
   // engineer
-  drawCharacter(engineer.x, engineer.y, engineer.color);
-  ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('工程师', engineer.x - 8, engineer.y - 6);
+  if (engineerMode === 'offline') {
+    drawSleepingCharacter(engineer.x, engineer.y, engineer.color);
+    ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('工程师😴', engineer.x - 8, engineer.y - 6);
+  } else {
+    drawCharacter(engineer.x, engineer.y, engineer.color);
+    ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('工程师', engineer.x - 8, engineer.y - 6);
+  }
 
   // other players
   for (const p of remotePlayers) {
@@ -215,7 +233,7 @@ chatForm.addEventListener('submit', async (e) => {
   appendChat('player', '你', outgoing);
 
   // Offline: never call bot/back-end thinking, reply locally.
-  if (engineerStatus && engineerStatus.value === 'offline') {
+  if (engineerMode === 'offline') {
     appendChat('npc', '工程师', '😴');
     dialogue.textContent = '工程师离线。';
     return;
@@ -263,10 +281,16 @@ async function joinRoom() {
     const data = await res.json();
     if (data?.ok) {
       playerId = data.playerId;
+      isOwner = Boolean(data.isOwner);
       // spawn player near server-provided position
       if (typeof data.x === 'number') player.x = data.x;
       if (typeof data.y === 'number') player.y = data.y;
       if (typeof data.color === 'string') player.color = data.color;
+
+      // Only owner can control engineer online/offline
+      if (!isOwner) {
+        if (engineerStatusButtons) engineerStatusButtons.style.display = 'none';
+      }
     }
   } catch {
     // ignore
@@ -280,6 +304,42 @@ async function pollPlayers() {
     const data = await res.json();
     if (data?.ok && Array.isArray(data.players)) {
       remotePlayers = data.players;
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function pollEngineerStatus() {
+  try {
+    const res = await fetch(`/api/engineer/status?room=${encodeURIComponent(room)}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (data?.ok && (data.status === 'online' || data.status === 'offline')) {
+      engineerMode = data.status;
+      if (engineerStatusIndicator) engineerStatusIndicator.textContent = engineerMode;
+      if (statusOnlineBtn && statusOfflineBtn) {
+        statusOnlineBtn.classList.toggle('active', engineerMode === 'online');
+        statusOfflineBtn.classList.toggle('active', engineerMode === 'offline');
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function setEngineerStatus(status) {
+  if (!isOwner) return;
+  try {
+    const res = await fetch('/api/engineer/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room, playerId, status })
+    });
+    const data = await res.json();
+    if (data?.ok) {
+      engineerMode = data.status;
+      if (engineerStatusIndicator) engineerStatusIndicator.textContent = engineerMode;
+      await pollEngineerStatus();
     }
   } catch {
     // ignore
@@ -315,8 +375,18 @@ function loop() {
 
 activeNpcLabel.textContent = '当前未锁定角色';
 dialogue.textContent = '靠近工程师开始对话。';
+
 joinRoom().then(() => {
   pollPlayers();
+  pollEngineerStatus();
+
   setInterval(pollPlayers, 1000);
+  setInterval(pollEngineerStatus, 1000);
+
+  if (statusOnlineBtn && statusOfflineBtn) {
+    statusOnlineBtn.addEventListener('click', () => setEngineerStatus('online'));
+    statusOfflineBtn.addEventListener('click', () => setEngineerStatus('offline'));
+  }
 });
+
 loop();

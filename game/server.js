@@ -117,7 +117,10 @@ const server = http.createServer(async (req, res) => {
       const name = String(body?.name || 'Player').slice(0, 32);
       const playerId = `p_${Math.random().toString(16).slice(2, 10)}`;
       const spawn = randomSpawn();
-      ensureRoom(room).players[playerId] = {
+      const r = ensureRoom(room);
+      const isOwner = !r.ownerPlayerId;
+      if (isOwner) r.ownerPlayerId = playerId;
+      r.players[playerId] = {
         playerId,
         name,
         x: spawn.x,
@@ -147,6 +150,24 @@ const server = http.createServer(async (req, res) => {
       const r = ensureRoom(room);
       purgeRoom(r);
       return json(res, 200, { ok: true, room, players: Object.values(r.players) });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/engineer/status') {
+      const room = String(url.searchParams.get('room') || 'default');
+      const r = ensureRoom(room);
+      return json(res, 200, { ok: true, room, status: r.engineerStatus });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/engineer/status') {
+      const body = await readJson(req);
+      const room = String(body?.room || 'default');
+      const playerId = String(body?.playerId || '');
+      const status = String(body?.status || 'online');
+      const r = ensureRoom(room);
+      if (!playerId || r.ownerPlayerId !== playerId) return json(res, 403, { ok: false, error: 'not owner' });
+      if (!['online', 'offline'].includes(status)) return json(res, 400, { ok: false, error: 'invalid status' });
+      r.engineerStatus = status;
+      return json(res, 200, { ok: true, room, status: r.engineerStatus });
     }
 
     if (req.method === 'GET' && url.pathname === '/api/history') {

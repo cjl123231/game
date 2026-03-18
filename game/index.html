@@ -15,14 +15,15 @@
     <aside class="side-panel">
       <h1>Pixel Town</h1>
 
-      <div class="section">
+      <div class="section" id="engineerStatusSection">
         <div class="section-title">工程师状态</div>
         <div class="status-row">
-          <label class="status-label" for="engineerStatus">Syber</label>
-          <select id="engineerStatus" class="status-select">
-            <option value="online" selected>online</option>
-            <option value="offline">offline</option>
-          </select>
+          <div class="status-label">Syber</div>
+          <div class="status-buttons" id="engineerStatusButtons">
+            <button type="button" class="status-btn" id="statusOnline">Online</button>
+            <button type="button" class="status-btn" id="statusOffline">Offline</button>
+          </div>
+          <div class="status-indicator" id="engineerStatusIndicator">online</div>
         </div>
       </div>
 

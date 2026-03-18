@@ -110,12 +110,35 @@ h1 {
   color: #cbd5e1;
 }
 
-.status-select {
+.status-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.status-btn {
   background: #0b1220;
   color: #fff;
   border: 2px solid var(--line);
   padding: 8px 10px;
   font: inherit;
+  cursor: pointer;
+}
+
+.status-btn.active {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px #000;
+}
+
+.status-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.status-indicator {
+  font-size: 12px;
+  color: #cbd5e1;
+  min-width: 56px;
+  text-align: right;
 }
 
 .chat-form input {
