@@ -36,7 +36,8 @@ let statusState = { llm: { enabled: false, model: null }, telegram: { enabled: f
 
 const npcs = [
   { id: 'merchant', name: '商人', handle: '@busman_game_bot', x: 10 * tileSize + 6, y: 7 * tileSize + 6, color: '#f59e0b', intro: '商人：负责交易、物资、消息。', size: 20 },
-  { id: 'engineer', name: '工程师', handle: 'Syber', x: 4 * tileSize + 6, y: 6 * tileSize + 6, color: '#10b981', intro: '工程师：我是 Syber。代码、调试、架构问题直接问。', size: 20 },
+  // Spawn engineer on a guaranteed walkable grass tile (avoid spawning inside blocked tiles like houses/trees)
+  { id: 'engineer', name: '工程师', handle: 'Syber', x: 6 * tileSize + 6, y: 11 * tileSize + 6, color: '#10b981', intro: '工程师：我是 Syber。代码、调试、架构问题直接问。', size: 20 },
   { id: 'professor', name: '教授', handle: '@profeser_game_bot', x: 9 * tileSize + 6, y: 3 * tileSize + 6, color: '#8b5cf6', intro: '教授：负责规则、设计、叙事分析。', size: 20 }
 ];
 
