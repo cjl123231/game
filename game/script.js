@@ -51,6 +51,10 @@ function makeNpcAI(speed) {
     chatUntil: 0,
     lastPartnerId: null,
     cooldownUntil: 0,
+    // after a chat, force separation for a short time
+    avoidUntil: 0,
+    avoidX: 0,
+    avoidY: 0,
   };
 }
 
@@ -160,7 +164,14 @@ function updateNpcAI(npcId, dt) {
   if (!ai || !npc) return;
 
   const t = nowMs();
+  // If chatting, stay still
   if (t < ai.chatUntil) return;
+
+  // After-chat separation: move away from last partner for a moment
+  if (t < ai.avoidUntil) {
+    moveEntity(npc, ai.avoidX * ai.speed * dt, ai.avoidY * ai.speed * dt);
+    return;
+  }
 
   const partners = [
     { id: 'merchant', ref: npcs.find((n) => n.id === 'merchant') },
@@ -177,7 +188,16 @@ function updateNpcAI(npcId, dt) {
         ai.chatUntil = t + 2200;
         ai.cooldownUntil = t + 5200;
 
+        // After one dialogue round, force them to separate
+        const vx = npc.x - p.ref.x;
+        const vy = npc.y - p.ref.y;
+        const len = Math.hypot(vx, vy) || 1;
+        ai.avoidX = vx / len;
+        ai.avoidY = vy / len;
+        ai.avoidUntil = ai.chatUntil + 1800;
+
         const lines = encounterDialogue(npcId, p.id);
+        if (!lines) return;
         if (!activeNpc || activeNpc.id === npcId) {
           dialogue.textContent = lines;
         }
