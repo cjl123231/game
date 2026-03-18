@@ -190,7 +190,16 @@ function update(dt) {
   if (keys.ArrowRight) dx += player.speed;
   moveEntity(player, dx, dy);
 
-  updateEngineerAI(dt);
+  // Engineer no longer wanders; keep only proximity-based ambient hello.
+  const distToEngineer = Math.hypot(engineer.x - player.x, engineer.y - player.y);
+  if (distToEngineer < 34) {
+    const t = nowMs();
+    if (t >= engineerAI.cooldownUntil) {
+      engineerAI.chatUntil = t + 1800;
+      engineerAI.cooldownUntil = t + 5000;
+      engineerAmbientHello();
+    }
+  }
 
   // Active NPC selection: only engineer
   const dist = Math.hypot(player.x - engineer.x, player.y - engineer.y);
