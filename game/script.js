@@ -5,7 +5,10 @@ const activeNpcLabel = document.getElementById('activeNpc');
 const chatForm = document.getElementById('chatForm');
 const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
-const engineerStatus = document.getElementById('engineerStatus');
+const engineerStatusSection = document.getElementById('engineerStatusSection');
+const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
+const engineerStatusSwitch = document.getElementById('engineerStatusSwitch');
+const engineerStatusIndicator = document.getElementById('engineerStatusIndicator');
 
 const tileSize = 32;
 const mapCols = 20;
@@ -289,7 +292,7 @@ async function joinRoom() {
 
       // Only owner can control engineer online/offline
       if (!isOwner) {
-        if (engineerStatusButtons) engineerStatusButtons.style.display = 'none';
+        if (engineerStatusSwitchWrap) engineerStatusSwitchWrap.style.display = 'none';
       }
     }
   } catch {
@@ -383,9 +386,10 @@ joinRoom().then(() => {
   setInterval(pollPlayers, 1000);
   setInterval(pollEngineerStatus, 1000);
 
-  if (statusOnlineBtn && statusOfflineBtn) {
-    statusOnlineBtn.addEventListener('click', () => setEngineerStatus('online'));
-    statusOfflineBtn.addEventListener('click', () => setEngineerStatus('offline'));
+  if (engineerStatusSwitch) {
+    engineerStatusSwitch.addEventListener('change', () => {
+      setEngineerStatus(engineerStatusSwitch.checked ? 'offline' : 'online');
+    });
   }
 });
 

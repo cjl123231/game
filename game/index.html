@@ -19,10 +19,16 @@
         <div class="section-title">工程师状态</div>
         <div class="status-row">
           <div class="status-label">Syber</div>
-          <div class="status-buttons" id="engineerStatusButtons">
-            <button type="button" class="status-btn" id="statusOnline">Online</button>
-            <button type="button" class="status-btn" id="statusOffline">Offline</button>
+
+          <div class="switch-wrap" id="engineerStatusSwitchWrap">
+            <span class="switch-side">online</span>
+            <label class="switch" aria-label="engineer online/offline">
+              <input id="engineerStatusSwitch" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+            <span class="switch-side">offline</span>
           </div>
+
           <div class="status-indicator" id="engineerStatusIndicator">online</div>
         </div>
       </div>
