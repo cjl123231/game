@@ -27,10 +27,10 @@
       <div id="dialogue" class="dialogue">靠近工程师开始对话。</div>
 
       <form id="chatForm" class="chat-form">
-        <select id="emojiSelect" class="emoji-select" aria-label="emoji picker"></select>
+        <input id="emojiInput" class="emoji-input" type="text" inputmode="text" autocomplete="off" placeholder="输入表情包（mac：⌃⌘␣ 打开表情面板，可输入多个）" />
         <button type="submit">发送</button>
       </form>
-      <div class="hint">说明：只能用系统表情包沟通（无法输入文字）。</div>
+      <div class="hint">说明：只能发送表情包；可一次发送多个。</div>
 
       <div id="chatLog" class="chat-log"></div>
     </aside>

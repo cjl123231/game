@@ -3,7 +3,7 @@ const ctx = canvas.getContext('2d');
 const dialogue = document.getElementById('dialogue');
 const activeNpcLabel = document.getElementById('activeNpc');
 const chatForm = document.getElementById('chatForm');
-const emojiSelect = document.getElementById('emojiSelect');
+const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
 
 const tileSize = 32;
@@ -28,30 +28,8 @@ const map = [
   'WWWWWWWWWWWWWWWWWWWW'
 ];
 
-const emojiSet = [
-  { e: '👋', label: '打招呼' },
-  { e: '👍', label: '同意' },
-  { e: '👎', label: '不同意' },
-  { e: '🤔', label: '思考' },
-  { e: '✅', label: '完成' },
-  { e: '❌', label: '失败' },
-  { e: '🛠️', label: '修复/改代码' },
-  { e: '🐛', label: '有 bug' },
-  { e: '🧠', label: '架构/思路' },
-  { e: '💡', label: '点子' },
-  { e: '⏳', label: '稍等' },
-];
-
-for (const item of emojiSet) {
-  const opt = document.createElement('option');
-  opt.value = item.e;
-  opt.textContent = `${item.e}  ${item.label}`;
-  emojiSelect.appendChild(opt);
-}
-
 const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color: '#ef4444' };
 const engineer = {
-  id: 'engineer',
   name: '工程师',
   x: 6 * tileSize + 6,
   y: 11 * tileSize + 6,
@@ -62,10 +40,10 @@ const engineer = {
 const keys = {};
 let nearEngineer = false;
 
-function appendChat(type, who, emoji) {
+function appendChat(type, who, content) {
   const div = document.createElement('div');
   div.className = `chat-entry ${type}`;
-  div.textContent = `${who}: ${emoji}`;
+  div.textContent = `${who}: ${content}`;
   chatLog.appendChild(div);
   chatLog.scrollTop = chatLog.scrollHeight;
 }
@@ -88,8 +66,15 @@ function moveEntity(entity, dx, dy) {
   if (!isBlockedRect(entity.x, nextY, entity.size)) entity.y = nextY;
 }
 
-function engineerReplyToEmoji(emoji) {
-  // Simple deterministic mapping (no text, emoji-only)
+// Extract emojis (approx): keep extended pictographic code points
+function extractEmojis(text) {
+  // Uses Unicode property escapes (supported in modern browsers)
+  const matches = text.match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu);
+  return matches || [];
+}
+
+function engineerReply(emojis) {
+  // Emoji-only response: simple mapping + keep same count
   const map = {
     '👋': '👋',
     '👍': '✅',
@@ -103,7 +88,7 @@ function engineerReplyToEmoji(emoji) {
     '💡': '✅',
     '⏳': '⏳',
   };
-  return map[emoji] || '🤔';
+  return emojis.map((e) => map[e] || '🤔').join('');
 }
 
 function update() {
@@ -120,7 +105,8 @@ function update() {
 
   if (nearEngineer && !wasNear) {
     activeNpcLabel.textContent = '当前角色：工程师';
-    dialogue.textContent = '靠近了工程师。请选择一个表情包发送。';
+    dialogue.textContent = '靠近了工程师。用 mac 表情输入法（⌃⌘␣）输入多个表情后发送。';
+    emojiInput.focus();
   }
   if (!nearEngineer && wasNear) {
     activeNpcLabel.textContent = '当前未锁定角色';
@@ -184,11 +170,19 @@ chatForm.addEventListener('submit', (e) => {
     appendChat('system', '系统', '先靠近工程师');
     return;
   }
-  const emoji = emojiSelect.value;
-  appendChat('player', '你', emoji);
 
-  // Engineer replies with emoji only
-  const reply = engineerReplyToEmoji(emoji);
+  const raw = emojiInput.value;
+  const emojis = extractEmojis(raw);
+  if (emojis.length === 0) {
+    appendChat('system', '系统', '只能发送表情包（⌃⌘␣ 打开表情面板）');
+    return;
+  }
+
+  const outgoing = emojis.join('');
+  emojiInput.value = '';
+
+  appendChat('player', '你', outgoing);
+  const reply = engineerReply(emojis);
   appendChat('npc', '工程师', reply);
   dialogue.textContent = '表情包已发送。';
 });
