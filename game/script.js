@@ -214,7 +214,14 @@ chatForm.addEventListener('submit', async (e) => {
   emojiInput.value = '';
   appendChat('player', '你', outgoing);
 
-  // Ask engineer (Syber relay) to infer meaning and reply with emoji-only.
+  // Offline: never call bot/back-end thinking, reply locally.
+  if (engineerStatus && engineerStatus.value === 'offline') {
+    appendChat('npc', '工程师', '😴');
+    dialogue.textContent = '工程师离线。';
+    return;
+  }
+
+  // Online: ask engineer (Syber relay) to infer meaning and reply with emoji-only.
   try {
     const prompt = `玩家发送的表情序列是：${outgoing}\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。`;
     const response = await fetch('/api/chat', {
