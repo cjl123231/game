@@ -168,7 +168,12 @@ async function generateNpcReply(npcId, input, source, playerId) {
       const text = await buildSyberRelayReply(input, source, playerId);
       if (text) return { text, via: `syber-relay:${SYBER_RELAY_MODE}` };
     } catch (error) {
-      console.error('Syber relay failed:', error.message);
+      const extra = [];
+      if (error?.code) extra.push(`code=${error.code}`);
+      if (error?.signal) extra.push(`signal=${error.signal}`);
+      if (error?.stderr) extra.push(`stderr=${String(error.stderr).slice(0, 500)}`);
+      if (error?.stdout) extra.push(`stdout=${String(error.stdout).slice(0, 500)}`);
+      console.error('Syber relay failed:', error.message, extra.length ? `| ${extra.join(' | ')}` : '');
     }
   }
 
