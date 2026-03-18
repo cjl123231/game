@@ -41,15 +41,23 @@ const npcs = [
   { id: 'professor', name: '教授', handle: '@profeser_game_bot', x: 9 * tileSize + 6, y: 3 * tileSize + 6, color: '#8b5cf6', intro: '教授：负责规则、设计、叙事分析。', size: 20 }
 ];
 
-// Engineer AI: wander + stop to chat when meeting other characters
-const engineerAI = {
-  speed: 1.25,
-  dirX: 0,
-  dirY: 0,
-  nextTurnAt: 0,
-  chatUntil: 0,
-  lastPartnerId: null,
-  cooldownUntil: 0,
+// NPC AI: wander + stop to chat when meeting other characters
+function makeNpcAI(speed) {
+  return {
+    speed,
+    dirX: 0,
+    dirY: 0,
+    nextTurnAt: 0,
+    chatUntil: 0,
+    lastPartnerId: null,
+    cooldownUntil: 0,
+  };
+}
+
+const npcAI = {
+  merchant: makeNpcAI(1.05),
+  engineer: makeNpcAI(1.25),
+  professor: makeNpcAI(0.95),
 };
 
 function nowMs() {
@@ -115,59 +123,62 @@ function moveEntity(entity, dx, dy) {
   if (!isBlockedRect(entity.x, nextY, entity.size)) entity.y = nextY;
 }
 
-function chooseRandomEngineerDir() {
+function chooseRandomDir(ai) {
   const dirs = [
     [1, 0], [-1, 0], [0, 1], [0, -1],
     [1, 1], [-1, 1], [1, -1], [-1, -1],
     [0, 0]
   ];
   const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
-  // normalize diagonals
   const len = Math.hypot(dx, dy) || 1;
-  engineerAI.dirX = dx / len;
-  engineerAI.dirY = dy / len;
+  ai.dirX = dx / len;
+  ai.dirY = dy / len;
 }
 
-function engineerEncounterDialogue(partnerId) {
-  if (partnerId === 'merchant') {
-    return '工程师：你这摊位库存要做成结构化，不然迟早炸。\n商人：少废话，能卖就行。';
+function encounterDialogue(speakerId, partnerId) {
+  if (speakerId === 'engineer') {
+    if (partnerId === 'merchant') return '工程师：你这摊位库存要做成结构化，不然迟早炸。\n商人：少废话，能卖就行。';
+    if (partnerId === 'professor') return '工程师：规则要能跑通，不然全是空谈。\n教授：规则也需要解释性，否则玩家无法学习。';
+    if (partnerId === 'player') return '工程师：需要我改代码，还是先定位报错？';
   }
-  if (partnerId === 'professor') {
-    return '工程师：规则要能跑通，不然全是空谈。\n教授：规则也需要解释性，否则玩家无法学习。';
+  if (speakerId === 'merchant') {
+    if (partnerId === 'engineer') return '商人：工程师，别光说，给我搞个自动补货系统。\n工程师：先定义数据结构。';
+    if (partnerId === 'professor') return '商人：教授，少讲大道理，能不能多来点客流？\n教授：规则会塑造行为。';
+    if (partnerId === 'player') return '商人：路过就别空手，买点补给。';
   }
-  if (partnerId === 'player') {
-    return '工程师：需要我改代码，还是先定位报错？';
+  if (speakerId === 'professor') {
+    if (partnerId === 'engineer') return '教授：工程师，你的系统缺少解释层。\n工程师：先跑起来再说。';
+    if (partnerId === 'merchant') return '教授：商人，你卖的是物资，玩家买的是确定性。\n商人：听不懂，但挺贵的感觉。';
+    if (partnerId === 'player') return '教授：你想讨论规则、设计，还是叙事？';
   }
-  return '工程师：…';
+  return '……';
 }
 
-function updateEngineerAI(dt) {
+function updateNpcAI(npcId, dt) {
+  const ai = npcAI[npcId];
+  const npc = npcs.find((n) => n.id === npcId);
+  if (!ai || !npc) return;
+
   const t = nowMs();
-  const engineer = npcs.find((n) => n.id === 'engineer');
-  if (!engineer) return;
+  if (t < ai.chatUntil) return;
 
-  // If chatting, stay still
-  if (t < engineerAI.chatUntil) return;
-
-  // Check encounters with other characters (merchant/professor/player)
   const partners = [
     { id: 'merchant', ref: npcs.find((n) => n.id === 'merchant') },
+    { id: 'engineer', ref: npcs.find((n) => n.id === 'engineer') },
     { id: 'professor', ref: npcs.find((n) => n.id === 'professor') },
     { id: 'player', ref: player },
-  ].filter((p) => p.ref);
+  ].filter((p) => p.ref && p.id !== npcId);
 
   for (const p of partners) {
-    const dist = Math.hypot(engineer.x - p.ref.x, engineer.y - p.ref.y);
+    const dist = Math.hypot(npc.x - p.ref.x, npc.y - p.ref.y);
     if (dist < 34) {
-      // Cooldown to avoid spamming
-      if (t >= engineerAI.cooldownUntil || engineerAI.lastPartnerId !== p.id) {
-        engineerAI.lastPartnerId = p.id;
-        engineerAI.chatUntil = t + 2500;
-        engineerAI.cooldownUntil = t + 5500;
+      if (t >= ai.cooldownUntil || ai.lastPartnerId !== p.id) {
+        ai.lastPartnerId = p.id;
+        ai.chatUntil = t + 2200;
+        ai.cooldownUntil = t + 5200;
 
-        const lines = engineerEncounterDialogue(p.id);
-        // Show as on-map ambient dialogue (only if player not currently locked onto another NPC)
-        if (!activeNpc || activeNpc.id === 'engineer') {
+        const lines = encounterDialogue(npcId, p.id);
+        if (!activeNpc || activeNpc.id === npcId) {
           dialogue.textContent = lines;
         }
         appendChat('npc', lines, 'AMBIENT');
@@ -176,15 +187,12 @@ function updateEngineerAI(dt) {
     }
   }
 
-  // Wander
-  if (t >= engineerAI.nextTurnAt) {
-    chooseRandomEngineerDir();
-    engineerAI.nextTurnAt = t + 1200 + Math.random() * 1200;
+  if (t >= ai.nextTurnAt) {
+    chooseRandomDir(ai);
+    ai.nextTurnAt = t + 1000 + Math.random() * 1400;
   }
 
-  const dx = engineerAI.dirX * engineerAI.speed * dt;
-  const dy = engineerAI.dirY * engineerAI.speed * dt;
-  moveEntity(engineer, dx, dy);
+  moveEntity(npc, ai.dirX * ai.speed * dt, ai.dirY * ai.speed * dt);
 }
 
 function update(dt) {
@@ -196,8 +204,10 @@ function update(dt) {
   if (keys.ArrowRight) dx += player.speed;
   moveEntity(player, dx, dy);
 
-  // Engineer movement + encounters
-  updateEngineerAI(dt);
+  // NPC movement + encounters
+  updateNpcAI('merchant', dt);
+  updateNpcAI('engineer', dt);
+  updateNpcAI('professor', dt);
 
   // Active NPC selection: closest to player
   let nearestNpc = null;
