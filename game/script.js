@@ -74,21 +74,37 @@ function extractEmojis(text) {
 }
 
 function engineerReply(emojis) {
-  // Emoji-only response: simple mapping + keep same count
-  const map = {
-    '👋': '👋',
-    '👍': '✅',
-    '👎': '🤔',
-    '🤔': '🧠',
-    '✅': '👍',
-    '❌': '🛠️',
-    '🛠️': '⏳',
-    '🐛': '🛠️',
-    '🧠': '💡',
-    '💡': '✅',
-    '⏳': '⏳',
-  };
-  return emojis.map((e) => map[e] || '🤔').join('');
+  // Emoji-only response: infer intent from the whole message, then reply with 1-3 emojis.
+  const has = (set) => emojis.some((e) => set.includes(e));
+
+  const greet = ['👋'];
+  const approve = ['👍', '✅'];
+  const disapprove = ['👎', '❌'];
+  const think = ['🤔', '🧠'];
+  const bug = ['🐛'];
+  const fix = ['🛠️'];
+  const wait = ['⏳'];
+  const idea = ['💡'];
+
+  // Priority intents
+  if (has(greet)) return '👋✅';
+
+  if (has(bug) && (has(fix) || has(wait))) return '🛠️⏳';
+  if (has(bug)) return '🛠️🤔';
+
+  if (has(disapprove) && has(think)) return '🤔🧠';
+  if (has(disapprove)) return '🤔';
+
+  if (has(approve) && has(idea)) return '💡✅';
+  if (has(approve)) return '✅';
+
+  if (has(fix)) return '🛠️✅';
+  if (has(wait)) return '⏳';
+  if (has(idea)) return '💡';
+  if (has(think)) return '🤔';
+
+  // Default: acknowledge + think
+  return '🤔';
 }
 
 function update() {
