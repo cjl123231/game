@@ -5,6 +5,7 @@ const activeNpcLabel = document.getElementById('activeNpc');
 const chatForm = document.getElementById('chatForm');
 const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
+const engineerStatus = document.getElementById('engineerStatus');
 
 const tileSize = 32;
 const mapCols = 20;
@@ -306,6 +307,13 @@ function loop() {
 }
 
 activeNpcLabel.textContent = '当前未锁定角色';
+dialogue.textContent = '靠近工程师开始对话。';
+joinRoom().then(() => {
+  pollPlayers();
+  setInterval(pollPlayers, 1000);
+});
+loop();
+= '当前未锁定角色';
 dialogue.textContent = '靠近工程师开始对话。';
 joinRoom().then(() => {
   pollPlayers();

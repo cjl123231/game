@@ -97,6 +97,27 @@ h1 {
   color: #9ca3af;
 }
 
+.status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.status-label {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.status-select {
+  background: #0b1220;
+  color: #fff;
+  border: 2px solid var(--line);
+  padding: 8px 10px;
+  font: inherit;
+}
+
 .chat-form input {
   flex: 1;
   background: #0b1220;
