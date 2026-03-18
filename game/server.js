@@ -31,6 +31,35 @@ const SYBER_RELAY_TIMEOUT_MS = Number(process.env.SYBER_RELAY_TIMEOUT_MS || 1200
 const execFileAsync = promisify(execFile);
 
 const runtimeState = loadState();
+
+// In-memory room state for simple multi-player display
+const rooms = {};
+function ensureRoom(room) {
+  rooms[room] ||= { players: {} };
+  return rooms[room];
+}
+
+function purgeRoom(roomState) {
+  const now = Date.now();
+  for (const [id, p] of Object.entries(roomState.players)) {
+    if (now - (p.lastSeenAt || 0) > 60_000) delete roomState.players[id];
+  }
+}
+
+function randomSpawn() {
+  // Spawn on grass tiles only
+  const candidates = [
+    { x: 2 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 3 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 4 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 5 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 6 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 7 * 32 + 6, y: 11 * 32 + 6 },
+  ];
+  const c = candidates[Math.floor(Math.random() * candidates.length)];
+  const colors = ['#60a5fa', '#34d399', '#f472b6', '#f97316', '#a78bfa'];
+  return { ...c, color: colors[Math.floor(Math.random() * colors.length)] };
+}
 const llmConfig = {
   enabled: Boolean(LLM_API_KEY),
   baseUrl: LLM_BASE_URL,
@@ -79,6 +108,45 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return json(res, 200, buildStatusPayload());
+    }
+
+    // Minimal room registry for displaying joined players
+    if (req.method === 'POST' && url.pathname === '/api/room/join') {
+      const body = await readJson(req);
+      const room = String(body?.room || 'default');
+      const name = String(body?.name || 'Player').slice(0, 32);
+      const playerId = `p_${Math.random().toString(16).slice(2, 10)}`;
+      const spawn = randomSpawn();
+      ensureRoom(room).players[playerId] = {
+        playerId,
+        name,
+        x: spawn.x,
+        y: spawn.y,
+        color: spawn.color,
+        lastSeenAt: Date.now(),
+      };
+      return json(res, 200, { ok: true, room, playerId, ...ensureRoom(room).players[playerId] });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/room/state') {
+      const body = await readJson(req);
+      const room = String(body?.room || 'default');
+      const playerId = String(body?.playerId || '');
+      const x = Number(body?.x);
+      const y = Number(body?.y);
+      if (!playerId || Number.isNaN(x) || Number.isNaN(y)) return json(res, 400, { ok: false, error: 'playerId,x,y required' });
+      const r = ensureRoom(room);
+      const p = r.players[playerId];
+      if (!p) return json(res, 404, { ok: false, error: 'unknown player' });
+      p.x = x; p.y = y; p.lastSeenAt = Date.now();
+      return json(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/room/players') {
+      const room = String(url.searchParams.get('room') || 'default');
+      const r = ensureRoom(room);
+      purgeRoom(r);
+      return json(res, 200, { ok: true, room, players: Object.values(r.players) });
     }
 
     if (req.method === 'GET' && url.pathname === '/api/history') {

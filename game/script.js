@@ -28,6 +28,9 @@ const map = [
   'WWWWWWWWWWWWWWWWWWWW'
 ];
 
+const room = 'default';
+let playerId = null;
+
 const player = { x: 2 * tileSize, y: 11 * tileSize, size: 20, speed: 2.4, color: '#ef4444' };
 const engineer = {
   name: '工程师',
@@ -39,6 +42,8 @@ const engineer = {
 
 const keys = {};
 let nearEngineer = false;
+let remotePlayers = [];
+let lastStatePostAt = 0;
 
 function appendChat(type, who, content) {
   const div = document.createElement('div');
@@ -173,9 +178,19 @@ function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (let y = 0; y < mapRows; y++) for (let x = 0; x < mapCols; x++) drawTile(x, y, map[y][x]);
 
+  // engineer
   drawCharacter(engineer.x, engineer.y, engineer.color);
   ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('工程师', engineer.x - 8, engineer.y - 6);
 
+  // other players
+  for (const p of remotePlayers) {
+    if (!p || p.playerId === playerId) continue;
+    drawCharacter(p.x, p.y, p.color || '#60a5fa', '#bfdbfe');
+    ctx.fillStyle = '#000'; ctx.font = '12px monospace';
+    ctx.fillText(p.name || '玩家', p.x - 8, p.y - 6);
+  }
+
+  // local player
   drawCharacter(player.x, player.y, player.color, '#fecaca');
   ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('你', player.x + 4, player.y - 6);
 }
@@ -230,12 +245,70 @@ window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase?.() || e.key] = false;
 });
 
+async function joinRoom() {
+  try {
+    const res = await fetch('/api/room/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room, name: 'Vincent' })
+    });
+    const data = await res.json();
+    if (data?.ok) {
+      playerId = data.playerId;
+      // spawn player near server-provided position
+      if (typeof data.x === 'number') player.x = data.x;
+      if (typeof data.y === 'number') player.y = data.y;
+      if (typeof data.color === 'string') player.color = data.color;
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function pollPlayers() {
+  if (!playerId) return;
+  try {
+    const res = await fetch(`/api/room/players?room=${encodeURIComponent(room)}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (data?.ok && Array.isArray(data.players)) {
+      remotePlayers = data.players;
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function postState() {
+  if (!playerId) return;
+  try {
+    await fetch('/api/room/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room, playerId, x: player.x, y: player.y })
+    });
+  } catch {
+    // ignore
+  }
+}
+
 function loop() {
   update();
+
+  // send state at ~2Hz
+  const t = performance.now();
+  if (t - lastStatePostAt > 500) {
+    lastStatePostAt = t;
+    postState();
+  }
+
   render();
   requestAnimationFrame(loop);
 }
 
 activeNpcLabel.textContent = '当前未锁定角色';
 dialogue.textContent = '靠近工程师开始对话。';
+joinRoom().then(() => {
+  pollPlayers();
+  setInterval(pollPlayers, 1000);
+});
 loop();
