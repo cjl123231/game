@@ -274,6 +274,26 @@ window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase?.() || e.key] = false;
 });
 
+// Mobile D-pad (touch)
+const dpad = document.getElementById('dpad');
+if (dpad) {
+  const press = (key, down) => {
+    keys[key] = down;
+    keys[key.toLowerCase?.() || key] = down;
+  };
+
+  dpad.querySelectorAll('[data-key]').forEach((btn) => {
+    const key = btn.getAttribute('data-key');
+    const onDown = (e) => { e.preventDefault(); press(key, true); };
+    const onUp = (e) => { e.preventDefault(); press(key, false); };
+
+    btn.addEventListener('pointerdown', onDown);
+    btn.addEventListener('pointerup', onUp);
+    btn.addEventListener('pointercancel', onUp);
+    btn.addEventListener('pointerleave', onUp);
+  });
+}
+
 async function joinRoom() {
   try {
     const res = await fetch('/api/room/join', {
