@@ -217,6 +217,27 @@ h1 {
 .chat-entry.npc { border-left-color: #22c55e; }
 .chat-entry.system { border-left-color: #60a5fa; }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.layout-toggle {
+  background: rgba(11, 18, 32, 0.85);
+  color: #fff;
+  border: 2px solid var(--line);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.layout-toggle:active {
+  border-color: var(--accent);
+}
+
 .dot {
   display: inline-block;
   width: 12px;
@@ -229,6 +250,7 @@ h1 {
 .professor { background: #8b5cf6; }
 .player { background: #ef4444; }
 
+/* Auto: narrow screens use mobile layout */
 @media (max-width: 900px) {
   body { place-items: start; }
   .shell {
@@ -242,20 +264,28 @@ h1 {
   .chat-log { max-height: 240px; }
   .mobile-dpad { display: block; }
 }
-chat-entry.system { border-left-color: #60a5fa; }
 
-.dot {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-right: 8px;
-  border: 1px solid #000;
+/* Forced layout modes */
+body.layout-mobile { place-items: start; }
+body.layout-mobile .shell {
+  grid-template-columns: 1fr;
+  width: 100vw;
+  gap: 12px;
+  padding: 12px;
 }
-.merchant { background: #f59e0b; }
-.engineer { background: #10b981; }
-.professor { background: #8b5cf6; }
-.player { background: #ef4444; }
+body.layout-mobile .game-panel { padding: 12px; }
+body.layout-mobile .side-panel { padding: 14px; }
+body.layout-mobile .chat-log { max-height: 240px; }
+body.layout-mobile .mobile-dpad { display: block; }
 
-@media (max-width: 900px) {
-  .shell { grid-template-columns: 1fr; }
+body.layout-desktop { place-items: center; }
+body.layout-desktop .shell {
+  grid-template-columns: 1fr 360px;
+  width: min(1120px, 96vw);
+  gap: 20px;
+  padding: 0;
 }
+body.layout-desktop .game-panel { padding: 16px; }
+body.layout-desktop .side-panel { padding: 20px; }
+body.layout-desktop .chat-log { max-height: 320px; }
+body.layout-desktop .mobile-dpad { display: none; }
