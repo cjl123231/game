@@ -460,9 +460,13 @@ dialogue.textContent = '靠近工程师开始对话。';
 joinRoom().then(() => {
   pollPlayers();
   pollEngineerStatus();
+  postState();
 
   setInterval(pollPlayers, 1000);
   setInterval(pollEngineerStatus, 1000);
+
+  // Heartbeat: keep presence even if rAF is throttled (mobile background)
+  setInterval(postState, 2000);
 
   if (engineerStatusSwitch) {
     engineerStatusSwitch.addEventListener('change', () => {

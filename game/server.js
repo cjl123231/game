@@ -42,7 +42,7 @@ function ensureRoom(room) {
 function purgeRoom(roomState) {
   const now = Date.now();
   for (const [id, p] of Object.entries(roomState.players)) {
-    if (now - (p.lastSeenAt || 0) > 60_000) delete roomState.players[id];
+    if (now - (p.lastSeenAt || 0) > 5 * 60_000) delete roomState.players[id];
   }
 }
 
