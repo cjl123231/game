@@ -25,6 +25,37 @@ body {
   gap: 20px;
 }
 
+/* Mobile D-pad (hidden by default) */
+.mobile-dpad {
+  display: none;
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  width: 160px;
+  height: 160px;
+  z-index: 10;
+}
+
+.dpad-btn {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  background: rgba(11, 18, 32, 0.85);
+  border: 2px solid var(--line);
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  border-radius: 12px;
+  touch-action: none;
+}
+
+.dpad-btn:active { border-color: var(--accent); }
+
+.dpad-btn.up { left: 52px; top: 0; }
+.dpad-btn.down { left: 52px; bottom: 0; }
+.dpad-btn.left { left: 0; top: 52px; }
+.dpad-btn.right { right: 0; top: 52px; }
+
 .game-panel, .side-panel {
   background: rgba(17, 24, 39, 0.96);
   border: 3px solid var(--line);
