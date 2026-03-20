@@ -132,7 +132,7 @@ function update() {
 
   if (nearEngineer && !wasNear) {
     activeNpcLabel.textContent = '当前角色：工程师';
-    dialogue.textContent = '靠近了工程师。用 mac 表情输入法（⌃⌘␣）输入多个表情后发送。';
+    dialogue.textContent = '靠近了工程师。输入多个表情后发送。';
     emojiInput.focus();
   }
   if (!nearEngineer && wasNear) {
@@ -227,7 +227,7 @@ chatForm.addEventListener('submit', async (e) => {
   const raw = emojiInput.value;
   const emojis = extractEmojis(raw);
   if (emojis.length === 0) {
-    appendChat('system', '系统', '只能发送表情包（⌃⌘␣ 打开表情面板）');
+    appendChat('system', '系统', '只能发送表情包');
     return;
   }
 
