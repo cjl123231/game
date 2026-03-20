@@ -5,6 +5,7 @@ const activeNpcLabel = document.getElementById('activeNpc');
 const chatForm = document.getElementById('chatForm');
 const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
+const agentListEl = document.getElementById('agentList');
 const engineerStatusSection = document.getElementById('engineerStatusSection');
 const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
 const engineerStatusSwitch = document.getElementById('engineerStatusSwitch');
@@ -342,6 +343,40 @@ async function joinRoom() {
   }
 }
 
+function renderAgentList(players) {
+  if (!agentListEl) return;
+  agentListEl.innerHTML = '';
+
+  const sorted = [...players].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  for (const p of sorted) {
+    const row = document.createElement('div');
+    row.className = 'agent-item';
+
+    const left = document.createElement('div');
+    left.className = 'agent-left';
+
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = p.color || '#9ca3af';
+
+    const name = document.createElement('div');
+    name.className = 'agent-name';
+    const selfTag = p.playerId === playerId ? ' (you)' : '';
+    name.textContent = `${p.name || 'Player'}${selfTag}`;
+
+    left.appendChild(dot);
+    left.appendChild(name);
+
+    const meta = document.createElement('div');
+    meta.className = 'agent-meta';
+    meta.textContent = (p.playerId || '').slice(0, 10);
+
+    row.appendChild(left);
+    row.appendChild(meta);
+    agentListEl.appendChild(row);
+  }
+}
+
 async function pollPlayers() {
   if (!playerId) return;
   try {
@@ -349,6 +384,7 @@ async function pollPlayers() {
     const data = await res.json();
     if (data?.ok && Array.isArray(data.players)) {
       remotePlayers = data.players;
+      renderAgentList(remotePlayers);
     }
   } catch {
     // ignore
