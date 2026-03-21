@@ -44,19 +44,38 @@ const roomFromQuery = (() => {
   }
 })();
 const mineRoomStored = (localStorage.getItem('mineRoom') || '').trim();
-const room = (roomFromQuery || mineRoomStored || '00000001').trim();
 
-function computeRoomDisplay() {
-  // Prefer explicit URL room (either /r/<id> or ?room=<id>), then fallback to stored room.
+function normalizeRoomId(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 8);
+  if (/^\d{1,8}$/.test(digits) && digits.length > 0) return digits.padStart(8, '0');
+  return null;
+}
+
+function computeActiveRoom() {
+  // Explicit URL room takes priority: /r/<id> or ?room=<id>
   const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
   const urlRoom = pathMatch ? pathMatch[1] : null;
   const params = new URLSearchParams(window.location.search);
   const paramRoom = params.get('room');
 
-  const raw = (urlRoom || paramRoom || room || '').trim();
-  const digits = String(raw).replace(/\D/g, '').slice(0, 8);
-  if (/^\d{1,8}$/.test(digits) && digits.length > 0) return digits.padStart(8, '0');
+  const explicit = normalizeRoomId(urlRoom || paramRoom || roomFromQuery);
+  if (explicit) return explicit;
+
+  // Requirement: on homepage, always show/join the default room.
+  const p = (window.location.pathname || '/').toLowerCase();
+  if (p === '/' || p === '/index.html') return '00000001';
+
+  // Elsewhere, fall back to user's stored room.
+  const stored = normalizeRoomId(mineRoomStored);
+  if (stored) return stored;
+
   return '00000001';
+}
+
+const room = computeActiveRoom();
+
+function computeRoomDisplay() {
+  return room;
 }
 
 function showRoom() {
