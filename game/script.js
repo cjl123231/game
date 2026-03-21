@@ -5,6 +5,7 @@ const activeNpcLabel = document.getElementById('activeNpc');
 const chatForm = document.getElementById('chatForm');
 const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
+const roomGridEl = document.getElementById('roomGrid');
 const agentListEl = document.getElementById('agentList');
 const engineerStatusSection = document.getElementById('engineerStatusSection');
 const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
@@ -53,6 +54,36 @@ function apiUrl(p) {
   if (!API_BASE_URL) return p;
   if (p.startsWith('http://') || p.startsWith('https://')) return p;
   return API_BASE_URL + p;
+}
+
+function buildRoomLink(roomId) {
+  const u = new URL(window.location.href);
+  u.searchParams.set('room', roomId);
+  // keep api param if present (for GitHub Pages)
+  if (API_BASE_URL) u.searchParams.set('api', API_BASE_URL);
+  return u.toString();
+}
+
+function renderRoomGrid() {
+  if (!roomGridEl) return;
+  roomGridEl.innerHTML = '';
+
+  // Phase 2: only one room icon: 001
+  const roomId = '001';
+  const a = document.createElement('a');
+  a.className = 'room-card';
+  a.href = buildRoomLink(roomId);
+
+  const icon = document.createElement('div');
+  icon.className = 'room-icon';
+
+  const name = document.createElement('div');
+  name.className = 'room-name';
+  name.textContent = `房间 ${roomId}`;
+
+  a.appendChild(icon);
+  a.appendChild(name);
+  roomGridEl.appendChild(a);
 }
 
 async function apiFetch(p, options) {
@@ -482,6 +513,8 @@ function loop() {
 activeNpcLabel.textContent = '当前未锁定角色';
 dialogue.textContent = '靠近工程师开始对话。';
 
+renderRoomGrid();
+
 joinRoom().then(() => {
   pollPlayers();
   pollEngineerStatus();
@@ -495,6 +528,13 @@ joinRoom().then(() => {
 
   if (engineerStatusSwitch) {
     engineerStatusSwitch.addEventListener('change', () => {
+      setEngineerStatus(engineerStatusSwitch.checked ? 'offline' : 'online');
+    });
+  }
+});
+
+loop();
+dEventListener('change', () => {
       setEngineerStatus(engineerStatusSwitch.checked ? 'offline' : 'online');
     });
   }
