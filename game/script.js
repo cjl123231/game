@@ -46,6 +46,19 @@ const roomFromQuery = (() => {
 const mineRoomStored = (localStorage.getItem('mineRoom') || '').trim();
 const room = (roomFromQuery || mineRoomStored || '00000001').trim();
 
+// 显示当前房间号（立即执行，不等待 DOMContentLoaded）
+(function showRoom() {
+  const roomDisplayEl = document.getElementById('roomDisplay');
+  if (roomDisplayEl) {
+    const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
+    const urlRoom = pathMatch ? pathMatch[1] : null;
+    const params = new URLSearchParams(window.location.search);
+    const paramRoom = params.get('room');
+    const displayRoom = urlRoom || paramRoom || room || '00000001';
+    roomDisplayEl.textContent = `Room: #${displayRoom}`;
+  }
+})();
+
 // Allow front-end to talk to a separately hosted back-end (e.g. GitHub Pages → Render/VPS)
 // Priority: ?api=<url> → localStorage.apiBaseUrl → same-origin
 const apiFromQuery = (() => {
@@ -509,17 +522,6 @@ function setupBgm() {
 
 setupBgm();
 updateMineLink();
-
-// 显示当前房间号
-const roomDisplayEl = document.getElementById('roomDisplay');
-if (roomDisplayEl) {
-  const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
-  const urlRoom = pathMatch ? pathMatch[1] : null;
-  const params = new URLSearchParams(window.location.search);
-  const paramRoom = params.get('room');
-  const displayRoom = urlRoom || paramRoom || room || '00000001';
-  roomDisplayEl.textContent = `Room: #${displayRoom}`;
-}
 
 joinRoom().then(() => {
   pollPlayers();
