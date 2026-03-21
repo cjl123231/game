@@ -46,20 +46,32 @@ const roomFromQuery = (() => {
 const mineRoomStored = (localStorage.getItem('mineRoom') || '').trim();
 const room = (roomFromQuery || mineRoomStored || '00000001').trim();
 
-// 显示当前房间号（立即执行，不等待 DOMContentLoaded）
-(function showRoom() {
+function computeRoomDisplay() {
+  // Prefer explicit URL room (either /r/<id> or ?room=<id>), then fallback to stored room.
+  const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
+  const urlRoom = pathMatch ? pathMatch[1] : null;
+  const params = new URLSearchParams(window.location.search);
+  const paramRoom = params.get('room');
+
+  const raw = (urlRoom || paramRoom || room || '').trim();
+  const digits = String(raw).replace(/\D/g, '').slice(0, 8);
+  if (/^\d{1,8}$/.test(digits) && digits.length > 0) return digits.padStart(8, '0');
+  return '00000001';
+}
+
+function showRoom() {
   const roomDisplayEl = document.getElementById('roomDisplay');
-  if (roomDisplayEl) {
-    const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
-    const urlRoom = pathMatch ? pathMatch[1] : null;
-    const params = new URLSearchParams(window.location.search);
-    const paramRoom = params.get('room');
-    // 首页默认 00000001，其他情况使用 URL 参数或 room 变量
-    const isHomePage = !urlRoom && !paramRoom;
-    const displayRoom = isHomePage ? '00000001' : (urlRoom || paramRoom || room || '00000001');
-    roomDisplayEl.textContent = `Room: #${displayRoom}`;
-  }
-})();
+  if (!roomDisplayEl) return;
+  const displayRoom = computeRoomDisplay();
+  roomDisplayEl.textContent = `Room: #${displayRoom}`;
+}
+
+// Ensure room shows on homepage even if this script is loaded in <head> or executed early.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', showRoom, { once: true });
+} else {
+  showRoom();
+}
 
 // Allow front-end to talk to a separately hosted back-end (e.g. GitHub Pages → Render/VPS)
 // Priority: ?api=<url> → localStorage.apiBaseUrl → same-origin
