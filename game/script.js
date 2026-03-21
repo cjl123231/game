@@ -7,6 +7,8 @@ const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
 const roomGridEl = document.getElementById('roomGrid');
 const mineLink = document.getElementById('mineLink');
+const bgm = document.getElementById('bgm');
+const bgmToggle = document.getElementById('bgmToggle');
 const roomSearchForm = document.getElementById('roomSearchForm');
 const roomSearchInput = document.getElementById('roomSearch');
 const engineerStatusSection = document.getElementById('engineerStatusSection');
@@ -541,6 +543,46 @@ if (roomSearchForm) {
   });
 }
 
+function setupBgm() {
+  if (!bgm || !bgmToggle) return;
+  bgm.volume = 0.6;
+
+  const setUi = (playing) => {
+    bgmToggle.classList.toggle('playing', playing);
+    bgmToggle.textContent = playing ? '❚❚' : '♪';
+  };
+
+  const wasPlaying = localStorage.getItem('bgmPlaying') === '1';
+  setUi(false);
+
+  const tryPlay = async () => {
+    try {
+      await bgm.play();
+      localStorage.setItem('bgmPlaying', '1');
+      setUi(true);
+    } catch {
+      // Autoplay may be blocked; keep UI paused until user taps.
+      localStorage.setItem('bgmPlaying', '0');
+      setUi(false);
+    }
+  };
+
+  const pause = () => {
+    try { bgm.pause(); } catch {}
+    localStorage.setItem('bgmPlaying', '0');
+    setUi(false);
+  };
+
+  bgmToggle.addEventListener('click', () => {
+    if (bgm.paused) tryPlay();
+    else pause();
+  });
+
+  // If user previously enabled music, try to resume (may still require gesture)
+  if (wasPlaying) tryPlay();
+}
+
+setupBgm();
 updateMineLink();
 renderRoomGrid();
 
