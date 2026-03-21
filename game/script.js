@@ -232,6 +232,9 @@ function drawSleepingCharacter(x, y, color) {
 }
 
 function render() {
+  // Debug: ensure render is called
+  console.log('render called');
+  
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (let y = 0; y < mapRows; y++) for (let x = 0; x < mapCols; x++) drawTile(x, y, map[y][x]);
 
