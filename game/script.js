@@ -67,11 +67,11 @@ function renderRoomGrid() {
   if (!roomGridEl) return;
   roomGridEl.innerHTML = '';
 
-  // Phase 2: only one room icon: 001
-  const roomId = '001';
+  // Phase 2: fixed single room (12 digits). Link goes through /r/<room> redirect.
+  const roomId = '000000000001';
   const a = document.createElement('a');
   a.className = 'room-card';
-  a.href = buildRoomLink(roomId);
+  a.href = `/r/${roomId}`;
 
   const name = document.createElement('div');
   name.className = 'room-name';
