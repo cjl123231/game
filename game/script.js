@@ -534,10 +534,3 @@ joinRoom().then(() => {
 });
 
 loop();
-dEventListener('change', () => {
-      setEngineerStatus(engineerStatusSwitch.checked ? 'offline' : 'online');
-    });
-  }
-});
-
-loop();
