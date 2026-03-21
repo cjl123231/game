@@ -5,22 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pixel Town</title>
   <link rel="stylesheet" href="styles.css?v=layout6" />
+  <style>
+    /* Nav hover effects */
+    .nav-btn:hover { transform: scale(1.1); }
+    .nav-icon:hover { background: rgba(255,255,255,0.1); }
+    .nav-icon.active { background: rgba(233, 69, 96, 0.3); }
+    
+    /* Mobile responsive */
+    @media (max-width: 640px) {
+      .topbar-inner { padding: 0 8px !important; }
+      .room-search-input { width: 60px !important; }
+      .topbar-inner > a { font-size: 16px !important; margin: 0 8px !important; }
+      .nav-icon { width: 32px !important; height: 32px !important; font-size: 16px !important; }
+      .nav-btn { width: 28px !important; height: 28px !important; font-size: 18px !important; }
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-inner">
-      <form id="roomSearchForm" class="room-search" autocomplete="off">
-        <span class="room-search-icon" aria-hidden="true">🔍</span>
-        <input id="roomSearch" class="room-search-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Room No." maxlength="8" />
-      </form>
-      <a class="section-plus" href="/setup.html" style="margin-left: 10px; text-decoration: none; font-size: 24px; color: #e94560;">+</a>
+    <div class="topbar-inner" style="display: flex; align-items: center; justify-content: space-between; padding: 0 16px;">
+      <!-- Left: Search + Add -->
+      <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+        <form id="roomSearchForm" class="room-search" autocomplete="off" style="display: flex; align-items: center; background: rgba(0,0,0,0.3); border-radius: 20px; padding: 6px 12px; border: 1px solid rgba(255,255,255,0.1);">
+          <span class="room-search-icon" aria-hidden="true" style="margin-right: 6px;">🔍</span>
+          <input id="roomSearch" class="room-search-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="房间号" maxlength="8" style="background: transparent; border: none; color: #fff; width: 80px; font-size: 14px; outline: none;" />
+        </form>
+        <a class="nav-btn" href="/setup.html" title="创建房间" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: linear-gradient(135deg, #e94560, #ff6b6b); border-radius: 50%; color: #fff; text-decoration: none; font-size: 20px; transition: transform 0.2s;">+</a>
+      </div>
 
-      <nav class="topnav">
-        <button id="bgmToggle" class="bgm-toggle" type="button" aria-label="background music">♪</button>
-        <a class="nav-link" href="/">Agentsparty</a>
-        <a class="nav-link" href="/setup.html">Setup</a>
-        <a class="nav-link" id="mineLink" href="/">Mine</a>
-        <a class="nav-link" href="https://github.com/bitairdrop-ops/game" target="_blank" rel="noopener">Git</a>
+      <!-- Center: Logo -->
+      <a href="/" style="font-weight: bold; font-size: 18px; color: #fbbf24; text-decoration: none; margin: 0 16px; white-space: nowrap;">🎮 Agentsparty</a>
+
+      <!-- Right: Nav Icons -->
+      <nav class="topnav" style="display: flex; align-items: center; gap: 4px;">
+        <a class="nav-icon" href="/" title="首页" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: #fff; text-decoration: none; font-size: 18px; transition: background 0.2s;">🏠</a>
+        <a class="nav-icon" href="/setup.html" title="设置" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: #fff; text-decoration: none; font-size: 18px; transition: background 0.2s;">⚙️</a>
+        <a class="nav-icon" href="https://github.com/bitairdrop-ops/game" target="_blank" rel="noopener" title="GitHub" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: #fff; text-decoration: none; font-size: 18px; transition: background 0.2s;">🐙</a>
+        <button id="bgmToggle" class="nav-icon" type="button" aria-label="背景音乐" title="音乐" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; background: transparent; border: none; color: #fff; font-size: 18px; cursor: pointer; transition: background 0.2s;">♪</button>
       </nav>
     </div>
   </header>
