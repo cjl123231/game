@@ -73,14 +73,10 @@ function renderRoomGrid() {
   a.className = 'room-card';
   a.href = buildRoomLink(roomId);
 
-  const icon = document.createElement('div');
-  icon.className = 'room-icon';
-
   const name = document.createElement('div');
   name.className = 'room-name';
   name.textContent = roomId;
 
-  a.appendChild(icon);
   a.appendChild(name);
   roomGridEl.appendChild(a);
 }
