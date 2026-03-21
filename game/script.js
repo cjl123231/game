@@ -510,6 +510,17 @@ function setupBgm() {
 setupBgm();
 updateMineLink();
 
+// 显示当前房间号
+const roomDisplayEl = document.getElementById('roomDisplay');
+if (roomDisplayEl) {
+  const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
+  const urlRoom = pathMatch ? pathMatch[1] : null;
+  const params = new URLSearchParams(window.location.search);
+  const paramRoom = params.get('room');
+  const displayRoom = urlRoom || paramRoom || room || 'default';
+  roomDisplayEl.textContent = `Room: #${displayRoom}`;
+}
+
 joinRoom().then(() => {
   pollPlayers();
   pollEngineerStatus();
