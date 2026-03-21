@@ -154,7 +154,11 @@ body {
   pointer-events: none; /* allow only buttons to capture */
 }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
+  .mobile-dpad { display: block; }
+}
+
+@media (hover: none) and (pointer: coarse) {
   .mobile-dpad { display: block; }
 }
 
