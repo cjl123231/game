@@ -6,6 +6,7 @@ const chatForm = document.getElementById('chatForm');
 const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
 const roomGridEl = document.getElementById('roomGrid');
+const mineLink = document.getElementById('mineLink');
 const engineerStatusSection = document.getElementById('engineerStatusSection');
 const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
 const engineerStatusSwitch = document.getElementById('engineerStatusSwitch');
@@ -33,7 +34,16 @@ const map = [
   'WWWWWWWWWWWWWWWWWWWW'
 ];
 
-const room = 'default';
+const roomFromQuery = (() => {
+  try {
+    const u = new URL(window.location.href);
+    return u.searchParams.get('room') || '';
+  } catch {
+    return '';
+  }
+})();
+const mineRoomStored = (localStorage.getItem('mineRoom') || '').trim();
+const room = (roomFromQuery || mineRoomStored || 'default').trim();
 
 // Allow front-end to talk to a separately hosted back-end (e.g. GitHub Pages → Render/VPS)
 // Priority: ?api=<url> → localStorage.apiBaseUrl → same-origin
@@ -72,6 +82,9 @@ async function renderRoomGrid() {
     a.className = 'room-card';
     // Go through registry redirect (agentsparty) when available.
     a.href = `/r/${roomId}`;
+    a.addEventListener('click', () => {
+      try { localStorage.setItem('mineRoom', roomId); } catch {}
+    });
 
     const name = document.createElement('div');
     name.className = 'room-name';
@@ -496,6 +509,14 @@ function loop() {
 activeNpcLabel.textContent = '当前未锁定角色';
 dialogue.textContent = '靠近工程师开始对话。';
 
+function updateMineLink() {
+  if (!mineLink) return;
+  const mineRoom = (localStorage.getItem('mineRoom') || '').trim();
+  if (/^\d{8}$/.test(mineRoom)) mineLink.href = `/?room=${mineRoom}`;
+  else mineLink.href = '/';
+}
+
+updateMineLink();
 renderRoomGrid();
 
 joinRoom().then(() => {

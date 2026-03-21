@@ -158,11 +158,32 @@ h1 {
   margin-bottom: 14px;
 }
 
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .section-title {
   margin-bottom: 8px;
   color: #fcd34d;
   font-weight: bold;
 }
+
+.section-plus {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  color: var(--accent);
+  border: 2px solid var(--line);
+  background: rgba(11, 18, 32, 0.85);
+  font-weight: bold;
+}
+
+.section-plus:active { border-color: var(--accent); }
 
 .npc-list {
   margin: 0;
