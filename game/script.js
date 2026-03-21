@@ -34,6 +34,31 @@ const map = [
 ];
 
 const room = 'default';
+
+// Allow front-end to talk to a separately hosted back-end (e.g. GitHub Pages → Render/VPS)
+// Priority: ?api=<url> → localStorage.apiBaseUrl → same-origin
+const apiFromQuery = (() => {
+  try {
+    const u = new URL(window.location.href);
+    return u.searchParams.get('api') || '';
+  } catch {
+    return '';
+  }
+})();
+const apiBaseUrlRaw = (apiFromQuery || localStorage.getItem('apiBaseUrl') || '').trim();
+const API_BASE_URL = apiBaseUrlRaw ? apiBaseUrlRaw.replace(/\/$/, '') : '';
+if (apiFromQuery) localStorage.setItem('apiBaseUrl', API_BASE_URL);
+
+function apiUrl(p) {
+  if (!API_BASE_URL) return p;
+  if (p.startsWith('http://') || p.startsWith('https://')) return p;
+  return API_BASE_URL + p;
+}
+
+async function apiFetch(p, options) {
+  return fetch(apiUrl(p), { cache: 'no-store', ...options });
+}
+
 let playerId = null;
 let isOwner = false;
 let engineerMode = 'online';
@@ -246,7 +271,7 @@ chatForm.addEventListener('submit', async (e) => {
   // Online: ask engineer (Syber relay) to infer meaning and reply with emoji-only.
   try {
     const prompt = `玩家发送的表情序列是：${outgoing}\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。`;
-    const response = await fetch('/api/chat', {
+    const response = await apiFetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ npc: 'engineer', text: prompt, source: 'emoji-only', playerId: 'Vincent' })
@@ -319,7 +344,7 @@ if (dpad) {
 
 async function joinRoom() {
   try {
-    const res = await fetch('/api/room/join', {
+    const res = await apiFetch('/api/room/join', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ room, name: 'Vincent' })
@@ -380,7 +405,7 @@ function renderAgentList(players) {
 async function pollPlayers() {
   if (!playerId) return;
   try {
-    const res = await fetch(`/api/room/players?room=${encodeURIComponent(room)}`, { cache: 'no-store' });
+    const res = await apiFetch(`/api/room/players?room=${encodeURIComponent(room)}`);
     const data = await res.json();
     if (data?.ok && Array.isArray(data.players)) {
       remotePlayers = data.players;
@@ -393,7 +418,7 @@ async function pollPlayers() {
 
 async function pollEngineerStatus() {
   try {
-    const res = await fetch(`/api/engineer/status?room=${encodeURIComponent(room)}`, { cache: 'no-store' });
+    const res = await apiFetch(`/api/engineer/status?room=${encodeURIComponent(room)}`);
     const data = await res.json();
     if (data?.ok && (data.status === 'online' || data.status === 'offline')) {
       engineerMode = data.status;
@@ -411,7 +436,7 @@ async function pollEngineerStatus() {
 async function setEngineerStatus(status) {
   if (!isOwner) return;
   try {
-    const res = await fetch('/api/engineer/status', {
+    const res = await apiFetch('/api/engineer/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ room, playerId, status })
@@ -430,7 +455,7 @@ async function setEngineerStatus(status) {
 async function postState() {
   if (!playerId) return;
   try {
-    await fetch('/api/room/state', {
+    await apiFetch('/api/room/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ room, playerId, x: player.x, y: player.y })
@@ -472,6 +497,16 @@ joinRoom().then(() => {
     engineerStatusSwitch.addEventListener('change', () => {
       setEngineerStatus(engineerStatusSwitch.checked ? 'offline' : 'online');
     });
+  }
+});
+
+loop();
+  });
+  }
+});
+
+loop();
+  });
   }
 });
 

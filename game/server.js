@@ -106,6 +106,12 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
+    // Basic CORS for GitHub Pages (safe default). You can tighten this later.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return json(res, 200, { ok: true });
+
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return json(res, 200, buildStatusPayload());
     }
