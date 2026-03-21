@@ -142,6 +142,28 @@ const engineer = {
   color: '#10b981',
 };
 
+function pickRandomEngineerSpawn() {
+  // Randomize initial engineer spawn so it appears around the map.
+  // Only spawn on non-blocked tiles, with small padding from edges.
+  const candidates = [];
+  for (let y = 1; y < mapRows - 1; y++) {
+    for (let x = 1; x < mapCols - 1; x++) {
+      const tile = map[y]?.[x];
+      // Prefer grass tiles, but allow any tile that isn't blocked by collision.
+      if (tile !== 'G') continue;
+      const px = x * tileSize + 6;
+      const py = y * tileSize + 6;
+      if (!isBlockedRect(px, py, engineer.size)) candidates.push([px, py]);
+    }
+  }
+  if (!candidates.length) return;
+  const [px, py] = candidates[Math.floor(Math.random() * candidates.length)];
+  engineer.x = px;
+  engineer.y = py;
+}
+
+pickRandomEngineerSpawn();
+
 const keys = {};
 let nearEngineer = false;
 let remotePlayers = [];
