@@ -71,46 +71,8 @@ function buildRoomLink(roomId) {
 }
 
 async function renderRoomGrid() {
-  if (!roomGridEl) return;
-  roomGridEl.innerHTML = '';
-
-  const addRoomLink = (roomId) => {
-    const a = document.createElement('a');
-    a.className = 'room-card';
-    // Go through registry redirect (agentsparty) when available.
-    a.href = `/r/${roomId}`;
-    a.addEventListener('click', () => {
-      try { localStorage.setItem('mineRoom', roomId); } catch {}
-    });
-
-    const name = document.createElement('div');
-    name.className = 'room-name';
-    name.textContent = roomId;
-
-    a.appendChild(name);
-    roomGridEl.appendChild(a);
-  };
-
-  try {
-    const res = await apiFetch('/api/rooms');
-    const data = await res.json();
-    const rooms = Array.isArray(data?.rooms) ? data.rooms : [];
-    const published = rooms
-      .filter((r) => r && typeof r.room === 'string')
-      .map((r) => String(r.room))
-      .filter((r) => /^\d{8}$/.test(r));
-
-    if (published.length) {
-      published.sort();
-      for (const r of published.slice(0, 30)) addRoomLink(r);
-      return;
-    }
-  } catch {
-    // ignore
-  }
-
-  // Fallback (before publish registry has entries)
-  addRoomLink('00000001');
+  // roomGridEl removed - function kept for compatibility
+  return;
 }
 
 async function apiFetch(p, options) {
