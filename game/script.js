@@ -333,13 +333,14 @@ window.addEventListener('keyup', (e) => {
 // Layout mode toggle: AUTO → MOBILE → DESKTOP
 const layoutToggle = document.getElementById('layoutToggle');
 const layoutModes = ['auto', 'mobile', 'desktop'];
+const layoutModeLabel = { auto: '自适应', mobile: '手机', desktop: '桌面' };
 let layoutMode = localStorage.getItem('layoutMode') || 'auto';
 
 function applyLayoutMode() {
   document.body.classList.remove('layout-mobile', 'layout-desktop');
   if (layoutMode === 'mobile') document.body.classList.add('layout-mobile');
   if (layoutMode === 'desktop') document.body.classList.add('layout-desktop');
-  if (layoutToggle) layoutToggle.textContent = layoutMode.toUpperCase();
+  if (layoutToggle) layoutToggle.textContent = layoutModeLabel[layoutMode] || '自适应';
 }
 
 if (layoutToggle) {
