@@ -83,6 +83,14 @@ function saveRoomsRegistry() {
   }
 }
 
+function findRoomByPublisherId(publisherId) {
+  if (!publisherId) return null;
+  for (const entry of Object.values(roomsRegistry.rooms || {})) {
+    if (entry && entry.publisherId === publisherId) return entry;
+  }
+  return null;
+}
+
 function parsePublishKeys(s) {
   // Format: "publisherId:key,publisherId2:key2"
   const out = {};
@@ -240,9 +248,15 @@ const server = http.createServer(async (req, res) => {
       if (!publisherId || !key) return json(res, 400, { ok: false, error: 'publisherId,publishKey required' });
       if (!publishKeys[publisherId] || publishKeys[publisherId] !== key) return json(res, 403, { ok: false, error: 'invalid key' });
 
+      // One publisherId -> one room. Return existing room if already allocated/published.
+      const existingByPublisher = findRoomByPublisherId(publisherId);
+      if (existingByPublisher?.room) {
+        return json(res, 200, { ok: true, room: existingByPublisher.room, reused: true, status: existingByPublisher.status });
+      }
+
       let room = generateRoomId();
       let tries = 0;
-      while (roomsRegistry.rooms[room] && tries < 20) { room = generateRoomId(); tries++; }
+      while (roomsRegistry.rooms[room] && tries < 50) { room = generateRoomId(); tries++; }
       if (roomsRegistry.rooms[room]) return json(res, 500, { ok: false, error: 'alloc failed' });
 
       // reserve (not published yet)
@@ -267,10 +281,16 @@ const server = http.createServer(async (req, res) => {
       const frontUrl = String(body?.frontUrl || '').trim();
       const apiUrl = String(body?.apiUrl || '').trim();
 
-      if (!isValidRoomId(room)) return json(res, 400, { ok: false, error: 'room must be 12 digits' });
+      if (!isValidRoomId(room)) return json(res, 400, { ok: false, error: 'room must be 8 digits' });
       if (!publisherId || !key) return json(res, 400, { ok: false, error: 'publisherId,publishKey required' });
       if (!publishKeys[publisherId] || publishKeys[publisherId] !== key) return json(res, 403, { ok: false, error: 'invalid key' });
       if (!frontUrl || !apiUrl) return json(res, 400, { ok: false, error: 'frontUrl,apiUrl required' });
+
+      // One publisherId -> one room. If publisher already has a room, only allow publishing that room (update).
+      const existingByPublisher = findRoomByPublisherId(publisherId);
+      if (existingByPublisher && existingByPublisher.room !== room) {
+        return json(res, 409, { ok: false, error: 'publisher already owns a room', room: existingByPublisher.room });
+      }
 
       const existing = roomsRegistry.rooms[room];
       if (existing && existing.publisherId && existing.publisherId !== publisherId) {
@@ -283,11 +303,11 @@ const server = http.createServer(async (req, res) => {
         apiUrl,
         publisherId,
         status: 'published',
-        createdAt: existing?.createdAt || Date.now(),
+        createdAt: existing?.createdAt || existingByPublisher?.createdAt || Date.now(),
         updatedAt: Date.now(),
       };
       saveRoomsRegistry();
-      return json(res, 200, { ok: true, room, roomUrl: `/r/${room}` });
+      return json(res, 200, { ok: true, room, roomUrl: `/r/${room}`, updated: Boolean(existing) });
     }
 
     if (req.method === 'GET' && url.pathname.startsWith('/r/')) {
