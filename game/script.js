@@ -7,6 +7,8 @@ const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
 const roomGridEl = document.getElementById('roomGrid');
 const mineLink = document.getElementById('mineLink');
+const roomSearchForm = document.getElementById('roomSearchForm');
+const roomSearchInput = document.getElementById('roomSearch');
 const engineerStatusSection = document.getElementById('engineerStatusSection');
 const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
 const engineerStatusSwitch = document.getElementById('engineerStatusSwitch');
@@ -514,6 +516,29 @@ function updateMineLink() {
   const mineRoom = (localStorage.getItem('mineRoom') || '').trim();
   if (/^\d{8}$/.test(mineRoom)) mineLink.href = `/?room=${mineRoom}`;
   else mineLink.href = '/';
+}
+
+function sanitizeRoomDigits(s) {
+  return String(s || '').replace(/\D+/g, '').slice(0, 8);
+}
+
+if (roomSearchInput) {
+  roomSearchInput.addEventListener('input', () => {
+    const v = sanitizeRoomDigits(roomSearchInput.value);
+    if (roomSearchInput.value !== v) roomSearchInput.value = v;
+  });
+}
+
+if (roomSearchForm) {
+  roomSearchForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const roomId = sanitizeRoomDigits(roomSearchInput?.value);
+    if (!roomId) return;
+    // Save as mine + jump through redirect
+    try { localStorage.setItem('mineRoom', roomId); } catch {}
+    updateMineLink();
+    window.location.href = `/r/${roomId}`;
+  });
 }
 
 updateMineLink();

@@ -53,6 +53,25 @@ body {
   gap: 12px;
 }
 
+.room-search {
+  margin-left: 6px;
+}
+
+.room-search-input {
+  width: 86px;
+  background: rgba(11, 18, 32, 0.85);
+  color: #fff;
+  border: 2px solid var(--line);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.room-search-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .nav-link {
   color: #cbd5e1;
   text-decoration: none;
