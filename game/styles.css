@@ -67,8 +67,8 @@ body {
   height: 24px;
   display: grid;
   place-items: center;
-  border: 2px solid var(--line);
-  background: rgba(11, 18, 32, 0.85);
+  border: none;
+  background: transparent;
   color: #fff;
   font-size: 14px;
   line-height: 1;
