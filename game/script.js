@@ -312,8 +312,6 @@ window.addEventListener('keyup', (e) => {
 });
 
 // Layout mode toggle: AUTO → MOBILE → DESKTOP
-const layoutToggle = document.getElementById('layoutToggle');
-const layoutModes = ['auto', 'mobile', 'desktop'];
 // Mobile D-pad (touch)
 const dpad = document.getElementById('dpad');
 if (dpad) {
