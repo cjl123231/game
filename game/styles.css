@@ -16,6 +16,53 @@ body {
   font-family: "Courier New", monospace;
   display: grid;
   place-items: center;
+  padding-top: 54px; /* space for topbar */
+}
+
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
+  z-index: 20;
+  background: rgba(17, 24, 39, 0.96);
+  border-bottom: 3px solid var(--line);
+  box-shadow: 0 0 0 3px #000;
+}
+
+.topbar-inner {
+  height: 100%;
+  width: min(1280px, 96vw);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.brand {
+  color: var(--accent);
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-link {
+  color: #cbd5e1;
+  text-decoration: none;
+  border: 2px solid transparent;
+  padding: 6px 10px;
+}
+
+.nav-link:hover {
+  border-color: var(--line);
+  background: rgba(11, 18, 32, 0.6);
 }
 
 .shell {
