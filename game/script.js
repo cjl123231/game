@@ -8,6 +8,10 @@ const bgm = document.getElementById('bgm');
 const bgmToggle = document.getElementById('bgmToggle');
 const roomSearchForm = document.getElementById('roomSearchForm');
 const roomSearchInput = document.getElementById('roomSearch');
+const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
+const engineerStatusIndicator = document.getElementById('engineerStatusIndicator');
+const statusOnlineBtn = document.getElementById('statusOnlineBtn');
+const statusOfflineBtn = document.getElementById('statusOfflineBtn');
 
 const tileSize = 32;
 const mapCols = 20;
@@ -317,7 +321,7 @@ const dpad = document.getElementById('dpad');
 if (dpad) {
   const press = (key, down) => {
     keys[key] = down;
-    keys[key.toLowerCase?.() || e.key] = down;
+    keys[key.toLowerCase?.() || key] = down;
   };
 
   dpad.querySelectorAll('[data-key]').forEach((btn) => {
