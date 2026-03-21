@@ -35,11 +35,11 @@
       <button class="dpad-btn down" data-key="ArrowDown" aria-label="down">▼</button>
     </div>
 
-    <div class="game-panel">
-      <canvas id="game" width="640" height="480" aria-label="pixel map game"></canvas>
+    <div class="game-panel" style="width: 100%; max-width: 640px; padding: 16px; box-sizing: border-box;">
+      <canvas id="game" width="640" height="480" aria-label="pixel map game" style="width: 100%; display: block;"></canvas>
     </div>
 
-    <aside class="side-panel" style="width: 100%; max-width: 640px;">
+    <aside class="side-panel" style="width: 100%; max-width: 640px; padding: 16px; box-sizing: border-box;">
       <form id="chatForm" class="chat-form">
         <input id="emojiInput" class="emoji-input" type="text" inputmode="text" autocomplete="off" placeholder="输入表情包（可输入多个）" />
         <button type="submit">发送</button>
