@@ -82,7 +82,7 @@ function showRoom() {
   const roomDisplayEl = document.getElementById('roomDisplay');
   if (!roomDisplayEl) return;
   const displayRoom = computeRoomDisplay();
-  roomDisplayEl.textContent = `Room: #${displayRoom}`;
+  roomDisplayEl.textContent = `Room: ${displayRoom}`;
 }
 
 // Ensure room shows on homepage even if this script is loaded in <head> or executed early.
