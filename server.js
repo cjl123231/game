@@ -20,6 +20,7 @@ const LLM_API_KEY = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY || '';
 const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
 const TELEGRAM_ENABLED = process.env.TELEGRAM_ENABLED === '1';
+const AP_PARTY_PUBLISH_KEYS = parsePublishKeyAllowlist(process.env.AP_PARTY_PUBLISH_KEYS || '');
 
 // Syber engineer relay: by default, route engineer NPC replies through the running OpenClaw Gateway
 // session so “chat with engineer” == “chat with this bot”. Disable by setting SYBER_RELAY_ENABLED=0.
@@ -114,6 +115,22 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return json(res, 200, buildStatusPayload());
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/rooms/allocate') {
+      const body = await readJson(req);
+      const publisherId = String(body?.publisherId || '').trim();
+      const publishKey = String(body?.publishKey || '').trim();
+      if (!publisherId || !publishKey) return json(res, 400, { ok: false, error: 'publisherId and publishKey are required' });
+      if (!AP_PARTY_PUBLISH_KEYS.size) return json(res, 503, { ok: false, error: 'publish key allowlist is empty' });
+      const expected = AP_PARTY_PUBLISH_KEYS.get(publisherId);
+      if (!expected || expected !== publishKey) return json(res, 403, { ok: false, error: 'invalid publisher credentials' });
+
+      runtimeState.roomAlloc ||= { next: 1 };
+      const room = String(runtimeState.roomAlloc.next).padStart(8, '0');
+      runtimeState.roomAlloc.next += 1;
+      saveState();
+      return json(res, 200, { ok: true, room, mode: 'sequential' });
     }
 
     // Minimal room registry for displaying joined players
@@ -520,15 +537,16 @@ function ensurePollingState(npcId) {
 }
 
 function loadState() {
-  if (!fs.existsSync(STATE_PATH)) return { polling: {}, histories: {}, memories: {} };
+  if (!fs.existsSync(STATE_PATH)) return { polling: {}, histories: {}, memories: {}, roomAlloc: { next: 1 } };
   try {
     const data = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
     data.polling ||= {};
     data.histories ||= {};
     data.memories ||= {};
+    data.roomAlloc ||= { next: 1 };
     return data;
   } catch {
-    return { polling: {}, histories: {}, memories: {} };
+    return { polling: {}, histories: {}, memories: {}, roomAlloc: { next: 1 } };
   }
 }
 
@@ -591,4 +609,19 @@ function serveStatic(res, pathname) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parsePublishKeyAllowlist(raw) {
+  const map = new Map();
+  for (const part of String(raw).split(',')) {
+    const item = part.trim();
+    if (!item) continue;
+    const idx = item.indexOf(':');
+    if (idx <= 0) continue;
+    const id = item.slice(0, idx).trim();
+    const key = item.slice(idx + 1).trim();
+    if (!id || !key) continue;
+    map.set(id, key);
+  }
+  return map;
 }
