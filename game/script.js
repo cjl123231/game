@@ -316,13 +316,8 @@ function render() {
     ctx.fillStyle = '#000'; ctx.font = '12px monospace'; ctx.fillText('工程师', engineer.x - 8, engineer.y - 6);
   }
 
-  // other players
-  for (const p of remotePlayers) {
-    if (!p || p.playerId === playerId) continue;
-    drawCharacter(p.x, p.y, p.color || '#60a5fa', '#bfdbfe');
-    ctx.fillStyle = '#000'; ctx.font = '12px monospace';
-    ctx.fillText(p.name || '玩家', p.x - 8, p.y - 6);
-  }
+  // other players (hidden by design)
+  // Intentionally do not render remote players; only show local player + engineer.
 
   // local player
   drawCharacter(player.x, player.y, player.color, '#fecaca');
