@@ -41,11 +41,6 @@ body {
   padding: 0 12px;
 }
 
-.brand {
-  color: var(--accent);
-  font-weight: bold;
-  letter-spacing: 0.5px;
-}
 
 .topnav {
   justify-self: end;
