@@ -55,8 +55,8 @@ body {
 }
 
 .room-search {
-  justify-self: center;
-  margin: 0;
+  justify-self: start;
+  margin-left: 14px;
   display: flex;
   align-items: center;
   gap: 6px;
