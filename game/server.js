@@ -97,12 +97,12 @@ function parsePublishKeys(s) {
 }
 
 function isValidRoomId(room) {
-  return /^[0-9]{12}$/.test(String(room || ''));
+  return /^[0-9]{8}$/.test(String(room || ''));
 }
 
 function generateRoomId() {
   let s = '';
-  for (let i = 0; i < 12; i++) s += Math.floor(Math.random() * 10);
+  for (let i = 0; i < 8; i++) s += Math.floor(Math.random() * 10);
   return s;
 }
 
@@ -782,3 +782,4 @@ function serveStatic(res, pathname) {
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+

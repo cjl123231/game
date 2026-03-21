@@ -67,8 +67,8 @@ function renderRoomGrid() {
   if (!roomGridEl) return;
   roomGridEl.innerHTML = '';
 
-  // Phase 2: fixed single room (12 digits). Link goes through /r/<room> redirect.
-  const roomId = '000000000001';
+  // Phase 2: fixed single room (8 digits).
+  const roomId = '00000001';
   const a = document.createElement('a');
   a.className = 'room-card';
   // Phase 2 (fixed): link back to home until publish registry is live.
