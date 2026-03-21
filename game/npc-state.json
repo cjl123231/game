@@ -198,6 +198,20 @@
           "who": "engineer",
           "text": "🚀🌟",
           "at": 1774086592062
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：🤭\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774091747462
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "💾🔮🌐",
+          "at": 1774091747463
         }
       ]
     }
@@ -210,7 +224,7 @@
         ],
         "summary": "Vincent 常聊：工程。最近在聊 工程。",
         "lastTopic": "工程",
-        "lastSeenAt": 1774086592062,
+        "lastSeenAt": 1774091747464,
         "relation": "Syber 的协作对象"
       }
     }

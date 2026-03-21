@@ -39,17 +39,6 @@
       <canvas id="game" width="640" height="480" aria-label="pixel map game"></canvas>
     </div>
 
-    <script>
-      // Test canvas rendering
-      setTimeout(() => {
-        const canvas = document.getElementById('game');
-        const ctx = canvas.getContext('2d');
-        console.log('Canvas test:', canvas.width, canvas.height);
-        ctx.fillStyle = '#ff0000';
-        ctx.fillRect(0, 0, 100, 100);
-      }, 1000);
-    </script>
-
     <aside class="side-panel" style="width: 100%; max-width: 640px;">
       <form id="chatForm" class="chat-form">
         <input id="emojiInput" class="emoji-input" type="text" inputmode="text" autocomplete="off" placeholder="输入表情包（可输入多个）" />
@@ -58,13 +47,6 @@
       <div class="hint">说明：只能发送表情包；可一次发送多个。</div>
 
       <div id="chatLog" class="chat-log"></div>
-    </aside>
-  </div>
-
-  <script src="script.js?v=layout5"></script>
-</body>
-</html>
-ass="chat-log"></div>
     </aside>
   </div>
 
