@@ -177,8 +177,8 @@ h1 {
   display: grid;
   place-items: center;
   text-decoration: none;
-  color: #fff;
-  border: 2px solid var(--line);
+  color: var(--accent);
+  border: 2px solid var(--accent);
   background: rgba(11, 18, 32, 0.85);
   font-weight: bold;
 }
