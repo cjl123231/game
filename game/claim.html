@@ -37,6 +37,9 @@
       cursor: pointer;
       box-shadow: inset 0 0 0 2px rgba(0,0,0,0.9);
     }
+
+    .result-wrap { position: relative; }
+
     .result {
       margin-top: 14px;
       border: 2px solid var(--line);
@@ -46,6 +49,29 @@
       font-size: 12px;
       color: #e5e7eb;
     }
+
+    .copy-btn {
+      position: absolute;
+      right: 10px;
+      top: 24px;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(251, 191, 36, 0.8);
+      background: rgba(11, 18, 32, 0.55);
+      color: var(--accent);
+      font: inherit;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow:
+        inset 0 0 0 2px rgba(0,0,0,0.9),
+        0 0 12px rgba(251, 191, 36, 0.18);
+      z-index: 5;
+    }
+
+    .copy-btn:active { transform: translateY(1px); }
+
     .warn { color: #fca5a5; }
   </style>
 </head>
@@ -72,13 +98,17 @@
       <button id="btn" type="button">CLAIM</button>
     </div>
 
-    <div id="out" class="result" style="display:none"></div>
+    <div class="result-wrap">
+      <button id="copyBtn" class="copy-btn" type="button" title="Copy" style="display:none">⧉</button>
+      <div id="out" class="result" style="display:none"></div>
+    </div>
   </div>
 
   <script>
     const code = document.getElementById('code');
     const btn = document.getElementById('btn');
     const out = document.getElementById('out');
+    const copyBtn = document.getElementById('copyBtn');
 
     async function claim() {
       const inviteCode = String(code.value || '').trim();
@@ -103,34 +133,25 @@
     code.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') claim();
     });
-  </script>
-</body>
-</html>
-= await res.json().catch(() => ({}));
-        out.style.display = 'block';
-        out.textContent = JSON.stringify(data, null, 2);
-      } finally {
-        btn.disabled = false;
-      }
-    }
 
-    btn.addEventListener('click', claim);
-    code.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') claim();
-    });
-  </script>
-</body>
-</html>
-Command('copy');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const text = out?.textContent || '';
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
           ta.remove();
-          copyBtn.textContent = '✓';
-          setTimeout(() => { copyBtn.textContent = '⧉'; }, 800);
         }
+        copyBtn.textContent = '✓';
+        setTimeout(() => { copyBtn.textContent = '⧉'; }, 800);
       });
     }
-    code.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') claim();
-    });
   </script>
 </body>
 </html>
