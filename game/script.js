@@ -71,7 +71,8 @@ function renderRoomGrid() {
   const roomId = '000000000001';
   const a = document.createElement('a');
   a.className = 'room-card';
-  a.href = `/r/${roomId}`;
+  // Phase 2 (fixed): link back to home until publish registry is live.
+  a.href = '/';
 
   const name = document.createElement('div');
   name.className = 'room-name';
