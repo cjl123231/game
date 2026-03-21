@@ -1,2 +1,6 @@
 node_modules/
 .env
+.server.pid
+server.log
+autosync.log
+.autosync.pid

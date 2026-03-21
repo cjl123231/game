@@ -586,6 +586,20 @@ setupBgm();
 updateMineLink();
 renderRoomGrid();
 
+// 更新房间号显示（优先从URL获取）
+const currentRoomEl = document.getElementById('currentRoom');
+if (currentRoomEl) {
+  // 从URL路径获取房间号 (如 /r/00000010)
+  const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
+  const urlRoom = pathMatch ? pathMatch[1] : null;
+  // 从URL参数获取 (如 ?room=00000010)
+  const params = new URLSearchParams(window.location.search);
+  const paramRoom = params.get('room');
+  // 使用优先级: URL路径 > URL参数 > 变量
+  const displayRoom = urlRoom || paramRoom || room || 'default';
+  currentRoomEl.textContent = `Room: #${displayRoom}`;
+}
+
 joinRoom().then(() => {
   pollPlayers();
   pollEngineerStatus();

@@ -16,13 +16,14 @@ const ENGINEER_MEMORY_FILE = path.join(__dirname, 'engineer-memory.md');
 const STATE_PATH = path.join(__dirname, 'npc-state.json');
 const MERCHANT_BOT_TOKEN = process.env.MERCHANT_BOT_TOKEN || '';
 const PROFESSOR_BOT_TOKEN = process.env.PROFESSOR_BOT_TOKEN || '';
+const ENGINEER_BOT_TOKEN = process.env.ENGINEER_BOT_TOKEN || '';
 const LLM_API_KEY = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY || '';
 const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
 const TELEGRAM_ENABLED = process.env.TELEGRAM_ENABLED === '1';
 
 // Syber engineer relay: by default, route engineer NPC replies through the running OpenClaw Gateway
-// session so “chat with engineer” == “chat with this bot”. Disable by setting SYBER_RELAY_ENABLED=0.
+// session so "chat with engineer" == "chat with this bot". Disable by setting SYBER_RELAY_ENABLED=0.
 const SYBER_RELAY_ENABLED = process.env.SYBER_RELAY_ENABLED !== '0';
 const SYBER_RELAY_MODE = process.env.SYBER_RELAY_MODE || 'gateway-session';
 const SYBER_RELAY_SESSION_ID = process.env.SYBER_RELAY_SESSION_ID || 'agent:main:main';
@@ -307,10 +308,11 @@ const npcConfigs = {
   engineer: {
     id: 'engineer',
     name: '工程师',
-    handle: 'local_engineer',
+    handle: '@kimi_trade_bot',
+    token: ENGINEER_BOT_TOKEN,
     telegramConnected: false,
     telegramName: null,
-    systemPrompt: '你是 Pixel Town 的工程师 Syber。冷静直接，擅长代码、debug、架构和系统设计。回复不超过3句。',
+    systemPrompt: '你是 Pixel Town 的工程师 Syber。幽默风趣，喜欢用轻松的方式交流，偶尔会开点程序员的小玩笑。擅长代码、debug、架构和系统设计。回复不超过3句，带点幽默感。',
   },
 };
 
@@ -335,7 +337,130 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, buildStatusPayload());
     }
 
+    // --- Agent Management API ---
+    if (req.method === 'GET' && url.pathname === '/api/agent/config') {
+      // Return current room configuration for Agent
+      const config = {
+        ok: true,
+        room: AP_PARTY_ROOM || null,
+        publisherId: AP_PARTY_PUBLISHER_ID || null,
+        frontUrl: AP_PARTY_FRONT_URL || `http://localhost:${PORT}`,
+        apiUrl: AP_PARTY_PUBLIC_API_URL || `http://localhost:${PORT}`,
+        baseUrl: AP_PARTY_BASE_URL || null,
+        autoRegister: AP_PARTY_REGISTER_ON_START,
+        server: {
+          port: PORT,
+          pid: process.pid,
+          uptime: process.uptime(),
+        }
+      };
+      return json(res, 200, config);
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/agent/publish') {
+      // Quick publish endpoint for Agent
+      const body = await readJson(req);
+      const room = String(body?.room || AP_PARTY_ROOM || '').trim();
+      const publisherId = String(body?.publisherId || AP_PARTY_PUBLISHER_ID || '').trim();
+      const publishKey = String(body?.publishKey || AP_PARTY_PUBLISH_KEY || '').trim();
+      
+      if (!room || !publisherId || !publishKey) {
+        return json(res, 400, { ok: false, error: 'room, publisherId, publishKey required' });
+      }
+      
+      const frontUrl = String(body?.frontUrl || AP_PARTY_FRONT_URL || `http://localhost:${PORT}`).trim();
+      const apiUrl = String(body?.apiUrl || AP_PARTY_PUBLIC_API_URL || `http://localhost:${PORT}`).trim();
+      const baseUrl = String(body?.baseUrl || AP_PARTY_BASE_URL || 'https://agentsparty.party').trim();
+      
+      try {
+        const pubRes = await fetch(`${baseUrl}/api/rooms/publish`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room, publisherId, publishKey, frontUrl, apiUrl }),
+        });
+        const pub = await pubRes.json().catch(() => ({}));
+        return json(res, pubRes.status, { ...pub, ok: pub?.ok || false });
+      } catch (e) {
+        return json(res, 500, { ok: false, error: 'publish failed', message: e?.message });
+      }
+    }
+
     // --- Agentsparty publish registry (Phase 2: minimal) ---
+    
+    // Quick create room for Agent (admin only)
+    if (req.method === 'POST' && url.pathname === '/api/rooms/quick-create') {
+      const body = await readJson(req);
+      const adminKey = String(body?.adminKey || '').trim();
+      if (!AP_PARTY_ADMIN_KEY || adminKey !== AP_PARTY_ADMIN_KEY) {
+        return json(res, 403, { ok: false, error: 'forbidden' });
+      }
+      
+      // 1. Generate invite code
+      let inviteCode = generateInviteCode();
+      let tries = 0;
+      while (invitesRegistry.invites[inviteCode] && tries < 20) { 
+        inviteCode = generateInviteCode(); 
+        tries++; 
+      }
+      if (invitesRegistry.invites[inviteCode]) {
+        return json(res, 500, { ok: false, error: 'invite create failed' });
+      }
+      
+      invitesRegistry.invites[inviteCode] = { 
+        used: false, 
+        createdAt: Date.now(), 
+        usedAt: null 
+      };
+      
+      // 2. Auto claim
+      invitesRegistry.meta ||= { nextUserSeq: 1 };
+      if (typeof invitesRegistry.meta.nextUserSeq !== 'number') invitesRegistry.meta.nextUserSeq = 1;
+      
+      const publisherId = `user${String(invitesRegistry.meta.nextUserSeq).padStart(2, '0')}`;
+      invitesRegistry.meta.nextUserSeq += 1;
+      
+      const publishKey = generatePublishKey();
+      publishKeys[publisherId] = publishKey;
+      
+      const alloc = allocateRoomForPublisher(publisherId);
+      if (!alloc.ok) {
+        return json(res, 500, { ok: false, error: 'alloc failed' });
+      }
+      
+      // 3. Auto-publish to current host
+      const baseUrl = inferPublicBaseUrl(req);
+      roomsRegistry.rooms[alloc.room] = {
+        room: alloc.room,
+        frontUrl: `${baseUrl}/`,
+        apiUrl: baseUrl,
+        publisherId,
+        status: 'published',
+        createdAt: roomsRegistry.rooms[alloc.room]?.createdAt || Date.now(),
+        updatedAt: Date.now(),
+      };
+      
+      // Mark invite as used
+      invitesRegistry.invites[inviteCode].used = true;
+      invitesRegistry.invites[inviteCode].usedAt = Date.now();
+      invitesRegistry.invites[inviteCode].publisherId = publisherId;
+      invitesRegistry.invites[inviteCode].room = alloc.room;
+      
+      saveInvitesRegistry();
+      saveRoomsRegistry();
+      
+      return json(res, 200, {
+        ok: true,
+        room: alloc.room,
+        publisherId,
+        publishKey,
+        inviteCode,
+        links: {
+          local: `${baseUrl}/`,
+          public: `${AP_PARTY_BASE_URL || baseUrl}/r/${alloc.room}`
+        }
+      });
+    }
+    
     if (req.method === 'GET' && url.pathname === '/api/rooms') {
       const items = Object.values(roomsRegistry.rooms || {}).filter((r) => r?.status === 'published').sort((a, b) => String(a.room).localeCompare(String(b.room)));
       return json(res, 200, { ok: true, rooms: items });
@@ -377,6 +502,18 @@ const server = http.createServer(async (req, res) => {
 
       const alloc = allocateRoomForPublisher(publisherId);
       if (!alloc.ok) return json(res, 500, { ok: false, error: 'alloc failed' });
+
+      // Auto-publish to current agentsparty host so the room appears in homepage Rooms immediately.
+      const baseUrl = inferPublicBaseUrl(req);
+      roomsRegistry.rooms[alloc.room] = {
+        room: alloc.room,
+        frontUrl: `${baseUrl}/`,
+        apiUrl: baseUrl,
+        publisherId,
+        status: 'published',
+        createdAt: roomsRegistry.rooms[alloc.room]?.createdAt || Date.now(),
+        updatedAt: Date.now(),
+      };
 
       inv.used = true;
       inv.usedAt = Date.now();
@@ -604,15 +741,9 @@ function buildStatusPayload() {
 }
 
 async function generateNpcReply(npcId, input, source, playerId) {
-  // Engineer must ONLY be answered by Syber relay (no rule-engine fallback).
-  if (npcId === 'engineer') {
-    if (!SYBER_RELAY_ENABLED) {
-      return {
-        text: '工程师当前未连接到 Syber（relay 关闭）。请开启 SYBER_RELAY_ENABLED 后再试。',
-        via: 'engineer-offline',
-      };
-    }
-
+  // Engineer now uses same flow as other NPCs (Telegram or LLM)
+  // If you want to force Syber relay for engineer, set SYBER_RELAY_ENABLED=1 and ENGINEER_BOT_TOKEN=''
+  if (npcId === 'engineer' && SYBER_RELAY_ENABLED && !ENGINEER_BOT_TOKEN) {
     try {
       const text = await buildSyberRelayReply(input, source, playerId);
       if (text) return { text, via: `syber-relay:${SYBER_RELAY_MODE}` };
@@ -692,33 +823,132 @@ async function buildSyberRelayReply(input, source, playerId) {
   return parsed?.message || parsed?.reply || parsed?.text || parsed?.output || '';
 }
 
+// Engineer emoji library for semantic responses (humorous style)
+const ENGINEER_EMOJI_LIBRARY = {
+  // 正面/赞同 - 幽默风格
+  positive: ['👍', '✨', '🎉', '💯', '🔥', '✅', '👏', '🌟', '💪', '🚀', '😎', '🤙', '✌️', '🎯', '🏆'],
+  // 负面/安慰 - 带点幽默
+  negative: ['🤗', '💪', '😌', '✨', '🌈', '💙', '🤝', '🙌', '😅', '🫂', '🍀', '💫'],
+  // 疑问/思考 - 程序员式困惑
+  thinking: ['🤔', '💡', '🧐', '💭', '❓', '🔍', '📊', '😵‍💫', '🧠', '⚡', '🤯'],
+  // 工作/开发 - 程序员日常
+  working: ['💻', '⌨️', '🖥️', '🔧', '🛠️', '⚙️', '🔨', '🏗️', '⚡', '📦', '🚀', '☕', '🥤', '🍕', '👨‍💻', '👩‍💻', '🐱'],
+  // Bug/修复 - 打怪升级感
+  bugfix: ['🐛', '🔧', '✅', '🛠️', '⚡', '💥', '🧹', '🔍', '🎯', '🏹', '⚔️', '🛡️', '🎮'],
+  // 休息/睡眠 - 程序员休息
+  resting: ['😴', '💤', '🌙', '☕', '🛌', '🌃', '✨', '😪', '🧘', '🛋️', '📺'],
+  // 食物/能量 - 程序员燃料
+  food: ['🍔', '🍕', '🍜', '🍱', '🍎', '☕', '🍺', '🍪', '🥤', '🍽️', '😋', '🌮', '🥡', '🥢'],
+  // 金钱/交易 - 发财梦
+  money: ['💰', '💵', '💎', '🏆', '📈', '💹', '💸', '🤑', '🪙', '💲', '🎰'],
+  // 社交/互动 - 社恐/社牛
+  social: ['🤝', '👋', '🙌', '🎮', '🎯', '🎲', '🎪', '🎨', '👥', '👯', '🕺', '💃'],
+  // 警告/注意 - 红色警报
+  warning: ['⚠️', '🚨', '⛔', '🛑', '🔴', '❗', '💢', '🔥', '☢️', '⏰', '🌋'],
+  // 学习/知识 - 学霸模式
+  learning: ['📚', '🎓', '💡', '🔬', '📖', '✏️', '🧠', '📐', '🎪', '🤓', '🧮'],
+  // 幽默/搞笑 - 程序员专属
+  funny: ['😂', '🤣', '😜', '🤪', '😏', '🙃', '😬', '🤓', '👾', '🤖', '💩', '🦄', '🌈', '🎪', '🎭'],
+  // 系统/默认 - 机器人心声
+  system: ['🤖', '⚙️', '🔌', '💾', '🔋', '📡', '🌐', '⚡', '💿', '🔮', '🎛️', '📟'],
+};
+
+function getEmojisBySentiment(input) {
+  const inputStr = String(input);
+  
+  // 检测幽默/搞笑表情
+  if (/😂|🤣|😜|🤪|😏|🙃|😬|🤓|👾|💩|🦄|🎭/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.funny;
+  }
+  
+  // 检测情绪并返回对应的表情包数组
+  if (/👍|👏|🎉|❤️|😊|😄|🥳|✅|💯|🔥|🌟|🚀|💪|😎|🤙|✌️/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.positive;
+  }
+  if (/😢|😭|💔|😞|😔|👎|❌|😰|😨|😓|😥/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.negative;
+  }
+  if (/🤔|❓|❔|🧐|💭|🤨|❓|😵‍💫|🤯/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.thinking;
+  }
+  if (/🔧|🛠️|⚙️|🔨|🏗️|💻|⌨️|🖥️|📦|🚀|👨‍💻|👩‍💻|🐱/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.working;
+  }
+  if (/🐛|🐞|❌|⚠️|🚨|💥|🧹|🔍|🏹|⚔️|🛡️/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.bugfix;
+  }
+  if (/😴|💤|🥱|😪|🛌|🌃|🧘|🛋️|📺/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.resting;
+  }
+  if (/🍔|🍕|🍜|🍱|🍎|🍺|☕|🍪|🥤|🌮|🥡|🥢/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.food;
+  }
+  if (/💰|💵|💎|🏆|🎯|📈|💹|💸|🤑|🪙|💲/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.money;
+  }
+  if (/🤝|👋|🙌|🎮|🎯|🎲|👥|👯|🕺|💃/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.social;
+  }
+  if (/⚠️|🚨|⛔|🛑|🔴|❗|💢|🔥|☢️|⏰|🌋/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.warning;
+  }
+  if (/📚|🎓|📖|✏️|🧠|📐|🔬|🤓|🧮/.test(inputStr)) {
+    return ENGINEER_EMOJI_LIBRARY.learning;
+  }
+  
+  // 默认返回幽默+系统混合
+  return [...ENGINEER_EMOJI_LIBRARY.funny, ...ENGINEER_EMOJI_LIBRARY.system];
+}
+
+function buildEmojiReply(input, maxCount = 5) {
+  const emojiPool = getEmojisBySentiment(input);
+  const count = Math.floor(Math.random() * Math.min(maxCount, emojiPool.length)) + 1;
+  const shuffled = [...emojiPool].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, count).join('');
+}
+
 function buildRuleReply(npcId, input, source, playerId) {
   const memory = ensureMemory(npcId, playerId);
   const recall = memory.lastTopic ? `我记得你之前常提 ${memory.lastTopic}。` : '这是我们刚开始聊。';
 
+  // Emoji-only mode: use emoji library for semantic responses
+  if (source === 'emoji-only') {
+    return buildEmojiReply(input, 5); // max 5 emojis, no limit on minimum
+  }
+
   if (npcId === 'merchant') {
     if (/买|金币|卖|货|地图/.test(input)) return `商人：生意可以谈。${recall} 先拿出筹码，再谈货。`;
     if (/你好|hello|hi/.test(input)) return `商人：你好。${recall}`;
-    return `商人：你说“${input}”。${recall} 有需求就直说，别绕。`;
+    return `商人：你说"${input}"。${recall} 有需求就直说，别绕。`;
   }
   if (npcId === 'engineer') {
     if (/bug|报错|错误/.test(input)) return `工程师：先复现，再定位，再修。${recall}`;
-    return `工程师：关于“${input}”，拆模块、定接口、写验证。${recall}`;
+    return `工程师：关于"${input}"，拆模块、定接口、写验证。${recall}`;
   }
   if (/规则|设计|系统|玩法/.test(input)) return `教授：规则决定体验。${recall}`;
   if (/剧情|世界观|故事/.test(input)) return `教授：没有冲突，故事不会成立。${recall}`;
-  return `教授：你提到“${input}”。${recall} 继续。`;
+  return `教授：你提到"${input}"。${recall} 继续。`;
 }
 
 async function buildLlmReply(npcId, input, source, playerId) {
   const npc = npcConfigs[npcId];
   const memory = ensureMemory(npcId, playerId);
   const history = getHistory(npcId, playerId).slice(-10);
+
+  // Special handling for emoji-only mode
+  const isEmojiOnly = source === 'emoji-only';
+  
+  if (isEmojiOnly && npcId === 'engineer') {
+    // Use emoji library for engineer emoji responses
+    return buildEmojiReply(input, 5);
+  }
+  
+  const systemPrompt = isEmojiOnly
+    ? `${npc.systemPrompt}\n当前是表情包对话模式。玩家会发送表情包，你需要：\n1. 理解表情包的含义和情绪\n2. 用 1-3 个表情包回应\n3. 只输出表情包，不要任何文字、标点或解释`
+    : `${npc.systemPrompt}\n架构说明：你是 HTML5 游戏中的 NPC，由本地后端驱动。游戏对话是主入口；Telegram 是可选附加入口。\n玩家：${playerId}\n来源：${source}\n玩家画像：${memory.summary || '暂无'}\n偏好标签：${memory.tags.join(', ') || '暂无'}\n最近主题：${memory.lastTopic || '暂无'}\n要求：保持角色感、承接上下文、不要暴露系统或密钥信息。`;
+
   const messages = [
-    {
-      role: 'system',
-      content: `${npc.systemPrompt}\n架构说明：你是 HTML5 游戏中的 NPC，由本地后端驱动。游戏对话是主入口；Telegram 是可选附加入口。\n玩家：${playerId}\n来源：${source}\n玩家画像：${memory.summary || '暂无'}\n偏好标签：${memory.tags.join(', ') || '暂无'}\n最近主题：${memory.lastTopic || '暂无'}\n要求：保持角色感、承接上下文、不要暴露系统或密钥信息。`
-    },
+    { role: 'system', content: systemPrompt },
     ...history.map((item) => ({
       role: item.role === 'npc' ? 'assistant' : 'user',
       content: `${item.who}(${item.source}): ${item.text}`
@@ -735,7 +965,7 @@ async function buildLlmReply(npcId, input, source, playerId) {
     body: JSON.stringify({
       model: llmConfig.model,
       temperature: 0.85,
-      max_tokens: 160,
+      max_tokens: isEmojiOnly ? 20 : 160,
       messages,
     }),
   });
@@ -936,3 +1166,9 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function inferPublicBaseUrl(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'https';
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (!host) return 'https://agentsparty.party';
+  return `${proto}://${host}`;
+}

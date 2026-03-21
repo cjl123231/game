@@ -1,0 +1,218 @@
+{
+  "polling": {},
+  "histories": {
+    "engineer": {
+      "Vincent": [
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：☺️\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774082685358
+        },
+        {
+          "role": "npc",
+          "source": "engineer-relay-failed",
+          "who": "engineer",
+          "text": "工程师暂时不可用（Syber relay 调用失败）。请稍后重试。",
+          "at": 1774082685369
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：☔️\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774082691716
+        },
+        {
+          "role": "npc",
+          "source": "engineer-relay-failed",
+          "who": "engineer",
+          "text": "工程师暂时不可用（Syber relay 调用失败）。请稍后重试。",
+          "at": 1774082691720
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：☔️\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083107873
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "工程师：关于“玩家发送的表情序列是：☔️\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。”，拆模块、定接口、写验证。我记得你之前常提 工程。",
+          "at": 1774083107874
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：😄🌞\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083122910
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "工程师：关于“玩家发送的表情序列是：😄🌞\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。”，拆模块、定接口、写验证。我记得你之前常提 工程。",
+          "at": 1774083122910
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：🌲\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083283645
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "🤖⚙️",
+          "at": 1774083283647
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：⚡️🌲🔥\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083309994
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "👍✨",
+          "at": 1774083309994
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：🍗\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083321157
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "🤖⚙️",
+          "at": 1774083321157
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：☔️\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083350342
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "🤖⚙️",
+          "at": 1774083350342
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：🌞\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083565130
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "💾",
+          "at": 1774083565132
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：💻\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083572830
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "💻🏗️📦⚙️🛠️",
+          "at": 1774083572830
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：❓\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774083593555
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "❓🧐🤔💭",
+          "at": 1774083593555
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：☔️\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774086578544
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "😂",
+          "at": 1774086578546
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：😭\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774086584123
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "😅🙌💙🤗",
+          "at": 1774086584123
+        },
+        {
+          "role": "player",
+          "source": "emoji-only",
+          "who": "Vincent",
+          "text": "玩家发送的表情序列是：😄\n请你理解其含义，并只用 1-3 个表情包进行回应。要求：只输出表情，不要输出任何文字、标点或空格。",
+          "at": 1774086592062
+        },
+        {
+          "role": "npc",
+          "source": "rule-engine",
+          "who": "engineer",
+          "text": "🚀🌟",
+          "at": 1774086592062
+        }
+      ]
+    }
+  },
+  "memories": {
+    "engineer": {
+      "Vincent": {
+        "tags": [
+          "工程"
+        ],
+        "summary": "Vincent 常聊：工程。最近在聊 工程。",
+        "lastTopic": "工程",
+        "lastSeenAt": 1774086592062,
+        "relation": "Syber 的协作对象"
+      }
+    }
+  }
+}

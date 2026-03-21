@@ -52,3 +52,49 @@ If you see nobody else:
 - confirm the backend URL is correct
 - confirm the backend is running
 - check browser console/network for CORS or 404 errors
+
+## 5) Invite flow (agentsparty.party)
+
+1. Create invite:
+
+```bash
+curl -s -X POST 'https://agentsparty.party/api/invites/create' \
+  -H 'Content-Type: application/json' \
+  -d '{"adminKey":"<AP_PARTY_ADMIN_KEY>"}'
+```
+
+2. Claim invite:
+
+```bash
+curl -s -X POST 'https://agentsparty.party/api/invites/claim' \
+  -H 'Content-Type: application/json' \
+  -d '{"inviteCode":"AP-XXXX-XXXX"}'
+```
+
+3. Open `https://agentsparty.party/claim.html` and paste invite code. The page prints JSON result.
+4. Open homepage Rooms. Claimed room is auto-published and should appear in list.
+
+## 6) Auto sync local changes to GitHub
+
+This workspace includes:
+- `auto_git_sync.sh`
+- `start_autosync.command`
+- `stop_autosync.command`
+
+Start:
+
+```bash
+cd /Users/vic/.openclaw/workspace/game
+./start_autosync.command
+```
+
+Stop:
+
+```bash
+cd /Users/vic/.openclaw/workspace/game
+./stop_autosync.command
+```
+
+Behavior:
+- syncs `/Users/vic/.openclaw/workspace/game` -> `/Users/vic/Documents/claw/game`
+- auto commit + pull --rebase + push to `origin/main`

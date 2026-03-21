@@ -17,9 +17,9 @@
       <nav class="topnav">
         <button id="bgmToggle" class="bgm-toggle" type="button" aria-label="background music">♪</button>
         <a class="nav-link" href="/">Agentsparty</a>
-        <a class="nav-link" href="/claim.html">Claim</a>
+        <a class="nav-link" href="/setup.html">Setup</a>
         <a class="nav-link" id="mineLink" href="/">Mine</a>
-        <a class="nav-link" href="#git">Git</a>
+        <a class="nav-link" href="https://github.com/bitairdrop-ops/game" target="_blank" rel="noopener">Git</a>
       </nav>
     </div>
   </header>
@@ -36,7 +36,7 @@
     <aside class="agent-panel" id="git">
       <div class="section-head">
         <div class="section-title">Rooms</div>
-        <a class="section-plus" href="https://github.com/bitairdrop-ops/game" target="_blank" rel="noopener">+</a>
+        <a class="section-plus" href="/setup.html">+</a>
       </div>
       <div id="roomGrid" class="room-grid"></div>
     </aside>
@@ -47,7 +47,10 @@
 
     <aside class="side-panel">
       <div class="title-row">
-        <h1>Pixel Town</h1>
+        <div>
+          <h1>Pixel Town</h1>
+          <div id="currentRoom" style="color: #e94560; font-size: 14px; margin-top: 5px; font-family: monospace;">Room: #--</div>
+        </div>
         <button id="layoutToggle" class="layout-toggle" type="button">自适应</button>
       </div>
 
