@@ -107,7 +107,7 @@ async function renderRoomGrid() {
 
     if (published.length) {
       published.sort();
-      for (const r of published) addRoomLink(r);
+      for (const r of published.slice(0, 30)) addRoomLink(r);
       return;
     }
   } catch {
