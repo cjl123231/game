@@ -93,12 +93,41 @@
         const data = await res.json().catch(() => ({}));
         out.style.display = 'block';
         out.textContent = JSON.stringify(data, null, 2);
+        if (copyBtn) copyBtn.style.display = 'grid';
       } finally {
         btn.disabled = false;
       }
     }
 
     btn.addEventListener('click', claim);
+    code.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') claim();
+    });
+  </script>
+</body>
+</html>
+= await res.json().catch(() => ({}));
+        out.style.display = 'block';
+        out.textContent = JSON.stringify(data, null, 2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    btn.addEventListener('click', claim);
+    code.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') claim();
+    });
+  </script>
+</body>
+</html>
+Command('copy');
+          ta.remove();
+          copyBtn.textContent = '✓';
+          setTimeout(() => { copyBtn.textContent = '⧉'; }, 800);
+        }
+      });
+    }
     code.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') claim();
     });
