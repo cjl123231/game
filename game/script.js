@@ -398,8 +398,7 @@ function getDeviceSuffix() {
 }
 
 function getPlayerName() {
-  const base = 'Vincent';
-  return `${base}-${getDeviceSuffix()}`;
+  return 'Me';
 }
 
 async function joinRoom() {
