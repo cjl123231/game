@@ -37,6 +37,10 @@ const ROOMS_REGISTRY_PATH = path.join(__dirname, 'rooms-registry.json');
 const roomsRegistry = loadRoomsRegistry();
 const publishKeys = parsePublishKeys(process.env.AP_PARTY_PUBLISH_KEYS || '');
 
+const INVITES_REGISTRY_PATH = path.join(__dirname, 'invites-registry.json');
+const invitesRegistry = loadInvitesRegistry();
+const AP_PARTY_ADMIN_KEY = process.env.AP_PARTY_ADMIN_KEY || '';
+
 // Optional: on user forks/backends, auto-register to the central Agentsparty registry
 const AP_PARTY_BASE_URL = (process.env.AP_PARTY_BASE_URL || '').replace(/\/$/, '');
 const AP_PARTY_REGISTER_ON_START = process.env.AP_PARTY_REGISTER_ON_START === '1';
@@ -77,6 +81,30 @@ function loadRoomsRegistry() {
   return { rooms: {}, meta: { nextSeq: 10 } };
 }
 
+function loadInvitesRegistry() {
+  try {
+    const raw = fs.readFileSync(INVITES_REGISTRY_PATH, 'utf-8');
+    const data = JSON.parse(raw);
+    if (data && typeof data === 'object') {
+      data.invites ||= {};
+      data.meta ||= { nextUserSeq: 1 };
+      if (typeof data.meta.nextUserSeq !== 'number') data.meta.nextUserSeq = 1;
+      return data;
+    }
+  } catch {
+    // ignore
+  }
+  return { invites: {}, meta: { nextUserSeq: 1 } };
+}
+
+function saveInvitesRegistry() {
+  try {
+    fs.writeFileSync(INVITES_REGISTRY_PATH, JSON.stringify(invitesRegistry, null, 2));
+  } catch {
+    // ignore
+  }
+}
+
 function saveRoomsRegistry() {
   try {
     fs.writeFileSync(ROOMS_REGISTRY_PATH, JSON.stringify(roomsRegistry, null, 2));
@@ -114,6 +142,76 @@ function generateRoomId() {
   let s = '';
   for (let i = 0; i < 8; i++) s += Math.floor(Math.random() * 10);
   return s;
+}
+
+function generatePublishKey() {
+  // 32 bytes hex => 64 hex chars
+  return Buffer.from(Array.from({ length: 32 }, () => Math.floor(Math.random() * 256))).toString('hex');
+}
+
+function generateInviteCode() {
+  // AP-XXXX-XXXX, chars: 2-9 A-Z (no 0/1/O/I)
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const pick = () => alphabet[Math.floor(Math.random() * alphabet.length)];
+  const block = () => Array.from({ length: 4 }, pick).join('');
+  return `AP-${block()}-${block()}`;
+}
+
+function allocateRoomForPublisher(publisherId) {
+  // One publisherId -> one room. Return existing if already allocated.
+  const existingByPublisher = findRoomByPublisherId(publisherId);
+  if (existingByPublisher?.room) {
+    return { ok: true, room: existingByPublisher.room, reused: true, status: existingByPublisher.status, mode: 'reused' };
+  }
+
+  roomsRegistry.meta ||= { nextSeq: 10 };
+  if (typeof roomsRegistry.meta.nextSeq !== 'number') roomsRegistry.meta.nextSeq = 10;
+
+  const fmt = (n) => String(n).padStart(8, '0');
+  let room = '';
+  let mode = 'random';
+
+  if (roomsRegistry.meta.nextSeq <= 1000) {
+    mode = 'sequential';
+    let seq = roomsRegistry.meta.nextSeq;
+    let guard = 0;
+    while (seq <= 1000 && guard < 2000) {
+      const candidate = fmt(seq);
+      if (!roomsRegistry.rooms[candidate]) {
+        room = candidate;
+        roomsRegistry.meta.nextSeq = seq + 1;
+        break;
+      }
+      seq += 1;
+      guard += 1;
+    }
+  }
+
+  if (!room) {
+    mode = 'random';
+    let tries = 0;
+    while (tries < 200) {
+      const candidate = generateRoomId();
+      if (/^0000000[1-9]$/.test(candidate)) { tries++; continue; }
+      if (Number(candidate) >= 10 && Number(candidate) <= 1000) { tries++; continue; }
+      if (!roomsRegistry.rooms[candidate]) { room = candidate; break; }
+      tries++;
+    }
+  }
+
+  if (!room) return { ok: false, error: 'alloc failed' };
+
+  roomsRegistry.rooms[room] = {
+    room,
+    frontUrl: '',
+    apiUrl: '',
+    publisherId,
+    status: 'reserved',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  saveRoomsRegistry();
+  return { ok: true, room, mode };
 }
 
 async function registerOnStartIfConfigured() {
@@ -239,8 +337,55 @@ const server = http.createServer(async (req, res) => {
 
     // --- Agentsparty publish registry (Phase 2: minimal) ---
     if (req.method === 'GET' && url.pathname === '/api/rooms') {
-      const items = Object.values(roomsRegistry.rooms || {}).sort((a, b) => String(a.room).localeCompare(String(b.room)));
+      const items = Object.values(roomsRegistry.rooms || {}).filter((r) => r?.status === 'published').sort((a, b) => String(a.room).localeCompare(String(b.room)));
       return json(res, 200, { ok: true, rooms: items });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/invites/create') {
+      const body = await readJson(req);
+      const adminKey = String(body?.adminKey || '').trim();
+      if (!AP_PARTY_ADMIN_KEY || adminKey !== AP_PARTY_ADMIN_KEY) return json(res, 403, { ok: false, error: 'forbidden' });
+
+      let code = generateInviteCode();
+      let tries = 0;
+      while (invitesRegistry.invites[code] && tries < 20) { code = generateInviteCode(); tries++; }
+      if (invitesRegistry.invites[code]) return json(res, 500, { ok: false, error: 'invite create failed' });
+
+      invitesRegistry.invites[code] = { used: false, createdAt: Date.now(), usedAt: null };
+      saveInvitesRegistry();
+      return json(res, 200, { ok: true, inviteCode: code });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/invites/claim') {
+      const body = await readJson(req);
+      const inviteCode = String(body?.inviteCode || '').trim().toUpperCase();
+      if (!inviteCode) return json(res, 400, { ok: false, error: 'inviteCode required' });
+
+      const inv = invitesRegistry.invites[inviteCode];
+      if (!inv) return json(res, 404, { ok: false, error: 'invalid invite' });
+      if (inv.used) return json(res, 409, { ok: false, error: 'invite already used' });
+
+      invitesRegistry.meta ||= { nextUserSeq: 1 };
+      if (typeof invitesRegistry.meta.nextUserSeq !== 'number') invitesRegistry.meta.nextUserSeq = 1;
+
+      const publisherId = `user${String(invitesRegistry.meta.nextUserSeq).padStart(2, '0')}`;
+      invitesRegistry.meta.nextUserSeq += 1;
+
+      const publishKey = generatePublishKey();
+      // register key into allowlist so allocate/publish works immediately
+      publishKeys[publisherId] = publishKey;
+
+      const alloc = allocateRoomForPublisher(publisherId);
+      if (!alloc.ok) return json(res, 500, { ok: false, error: 'alloc failed' });
+
+      inv.used = true;
+      inv.usedAt = Date.now();
+      inv.publisherId = publisherId;
+      inv.room = alloc.room;
+      saveInvitesRegistry();
+      saveRoomsRegistry();
+
+      return json(res, 200, { ok: true, publisherId, publishKey, room: alloc.room });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/rooms/allocate') {
@@ -256,63 +401,9 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, room: existingByPublisher.room, reused: true, status: existingByPublisher.status });
       }
 
-      // Allocation policy:
-      // - Reserve 00000001..00000009 (never allocate)
-      // - Allocate sequentially 00000010..00001000
-      // - After 00001000: random
-      roomsRegistry.meta ||= { nextSeq: 10 };
-      if (typeof roomsRegistry.meta.nextSeq !== 'number') roomsRegistry.meta.nextSeq = 10;
-
-      const fmt = (n) => String(n).padStart(8, '0');
-      let room = '';
-      let mode = 'random';
-
-      if (roomsRegistry.meta.nextSeq <= 1000) {
-        mode = 'sequential';
-        let seq = roomsRegistry.meta.nextSeq;
-        let guard = 0;
-        while (seq <= 1000 && guard < 2000) {
-          const candidate = fmt(seq);
-          // skip reserved range implicitly because seq starts at 10
-          if (!roomsRegistry.rooms[candidate]) {
-            room = candidate;
-            roomsRegistry.meta.nextSeq = seq + 1;
-            break;
-          }
-          seq += 1;
-          guard += 1;
-        }
-      }
-
-      if (!room) {
-        // Random after 1000 (or if sequential space exhausted)
-        mode = 'random';
-        let tries = 0;
-        while (tries < 200) {
-          const candidate = generateRoomId();
-          // never allocate reserved 00000001..00000009
-          if (/^0000000[1-9]$/.test(candidate)) { tries++; continue; }
-          // never allocate 00000010..00001000 if we still want that range to be sequential-only
-          if (Number(candidate) >= 10 && Number(candidate) <= 1000) { tries++; continue; }
-          if (!roomsRegistry.rooms[candidate]) { room = candidate; break; }
-          tries++;
-        }
-      }
-
-      if (!room) return json(res, 500, { ok: false, error: 'alloc failed' });
-
-      // reserve (not published yet)
-      roomsRegistry.rooms[room] = {
-        room,
-        frontUrl: '',
-        apiUrl: '',
-        publisherId,
-        status: 'reserved',
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      };
-      saveRoomsRegistry();
-      return json(res, 200, { ok: true, room, mode });
+      const alloc = allocateRoomForPublisher(publisherId);
+      if (!alloc.ok) return json(res, 500, { ok: false, error: alloc.error || 'alloc failed' });
+      return json(res, 200, { ok: true, room: alloc.room, mode: alloc.mode, reused: Boolean(alloc.reused), status: alloc.status });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/rooms/publish') {
