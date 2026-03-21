@@ -63,23 +63,44 @@ function buildRoomLink(roomId) {
   return u.toString();
 }
 
-function renderRoomGrid() {
+async function renderRoomGrid() {
   if (!roomGridEl) return;
   roomGridEl.innerHTML = '';
 
-  // Phase 2: fixed single room (8 digits).
-  const roomId = '00000001';
-  const a = document.createElement('a');
-  a.className = 'room-card';
-  // Phase 2 (fixed): link back to home until publish registry is live.
-  a.href = '/';
+  const addRoomLink = (roomId) => {
+    const a = document.createElement('a');
+    a.className = 'room-card';
+    // Go through registry redirect (agentsparty) when available.
+    a.href = `/r/${roomId}`;
 
-  const name = document.createElement('div');
-  name.className = 'room-name';
-  name.textContent = roomId;
+    const name = document.createElement('div');
+    name.className = 'room-name';
+    name.textContent = roomId;
 
-  a.appendChild(name);
-  roomGridEl.appendChild(a);
+    a.appendChild(name);
+    roomGridEl.appendChild(a);
+  };
+
+  try {
+    const res = await apiFetch('/api/rooms');
+    const data = await res.json();
+    const rooms = Array.isArray(data?.rooms) ? data.rooms : [];
+    const published = rooms
+      .filter((r) => r && typeof r.room === 'string')
+      .map((r) => String(r.room))
+      .filter((r) => /^\d{8}$/.test(r));
+
+    if (published.length) {
+      published.sort();
+      for (const r of published) addRoomLink(r);
+      return;
+    }
+  } catch {
+    // ignore
+  }
+
+  // Fallback (before publish registry has entries)
+  addRoomLink('00000001');
 }
 
 async function apiFetch(p, options) {
