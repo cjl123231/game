@@ -382,12 +382,32 @@ if (dpad) {
   });
 }
 
+function getDeviceSuffix() {
+  // Stable per device/browser to avoid duplicate "Vincent" names across tabs/devices.
+  try {
+    const key = 'deviceSuffix';
+    let v = (localStorage.getItem(key) || '').trim();
+    if (!/^[a-f0-9]{4}$/i.test(v)) {
+      v = Math.random().toString(16).slice(2, 6).padEnd(4, '0');
+      localStorage.setItem(key, v);
+    }
+    return v.toUpperCase();
+  } catch {
+    return Math.random().toString(16).slice(2, 6).padEnd(4, '0').toUpperCase();
+  }
+}
+
+function getPlayerName() {
+  const base = 'Vincent';
+  return `${base}-${getDeviceSuffix()}`;
+}
+
 async function joinRoom() {
   try {
     const res = await apiFetch('/api/room/join', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room, name: 'Vincent' })
+      body: JSON.stringify({ room, name: getPlayerName() })
     });
     const data = await res.json();
     if (data?.ok) {
