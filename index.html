@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Town</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">Agentsparty</div>
+      <nav class="topnav">
+        <a class="nav-link" href="/">Home</a>
+        <a class="nav-link" href="#git">Git</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="shell">
+    <div class="mobile-dpad" id="dpad" aria-label="mobile dpad">
+      <button class="dpad-btn up" data-key="ArrowUp" aria-label="up">▲</button>
+      <button class="dpad-btn left" data-key="ArrowLeft" aria-label="left">◀</button>
+      <button class="dpad-btn right" data-key="ArrowRight" aria-label="right">▶</button>
+      <button class="dpad-btn down" data-key="ArrowDown" aria-label="down">▼</button>
+    </div>
+    <aside class="agent-panel" id="git">
+      <div class="section-title">Rooms</div>
+      <div id="roomGrid" class="room-grid"></div>
+    </aside>
+
+    <div class="game-panel">
+      <canvas id="game" width="640" height="480" aria-label="pixel map game"></canvas>
+    </div>
+
+    <aside class="side-panel">
+      <div class="title-row">
+        <h1>Pixel Town</h1>
+        <button id="layoutToggle" class="layout-toggle" type="button">自适应</button>
+      </div>
+
+      <div class="section" id="engineerStatusSection">
+        <div class="section-title">工程师状态</div>
+        <div class="status-row">
+          <div class="status-label">Syber</div>
+
+          <div class="switch-wrap" id="engineerStatusSwitchWrap">
+            <span class="switch-side">online</span>
+            <label class="switch" aria-label="engineer online/offline">
+              <input id="engineerStatusSwitch" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+            <span class="switch-side">offline</span>
+          </div>
+
+          <div class="status-indicator" id="engineerStatusIndicator">online</div>
+        </div>
+      </div>
+
+      <div id="activeNpc" class="active-npc">当前未锁定角色</div>
+      <div id="dialogue" class="dialogue">靠近工程师开始对话。</div>
+
+      <form id="chatForm" class="chat-form">
+        <input id="emojiInput" class="emoji-input" type="text" inputmode="text" autocomplete="off" placeholder="输入表情包（可输入多个）" />
+        <button type="submit">发送</button>
+      </form>
+      <div class="hint">说明：只能发送表情包；可一次发送多个。</div>
+
+      <div id="chatLog" class="chat-log"></div>
+    </aside>
+  </div>
+
+  <script src="script.js?v=layout3"></script>
+</body>
+</html>

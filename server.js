@@ -1,0 +1,594 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+loadEnv(path.join(__dirname, '.env'));
+
+const PORT = Number(process.env.PORT || 8787);
+const PROJECT_ROOT = __dirname;
+const ENGINEER_MEMORY_FILE = path.join(__dirname, 'engineer-memory.md');
+const STATE_PATH = path.join(__dirname, 'npc-state.json');
+const MERCHANT_BOT_TOKEN = process.env.MERCHANT_BOT_TOKEN || '';
+const PROFESSOR_BOT_TOKEN = process.env.PROFESSOR_BOT_TOKEN || '';
+const LLM_API_KEY = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY || '';
+const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
+const TELEGRAM_ENABLED = process.env.TELEGRAM_ENABLED === '1';
+
+// Syber engineer relay: by default, route engineer NPC replies through the running OpenClaw Gateway
+// session so “chat with engineer” == “chat with this bot”. Disable by setting SYBER_RELAY_ENABLED=0.
+const SYBER_RELAY_ENABLED = process.env.SYBER_RELAY_ENABLED !== '0';
+const SYBER_RELAY_MODE = process.env.SYBER_RELAY_MODE || 'gateway-session';
+const SYBER_RELAY_SESSION_ID = process.env.SYBER_RELAY_SESSION_ID || 'agent:main:main';
+const SYBER_RELAY_TARGET = process.env.SYBER_RELAY_TARGET || '+15555550123';
+const SYBER_RELAY_TIMEOUT_MS = Number(process.env.SYBER_RELAY_TIMEOUT_MS || 12000);
+const execFileAsync = promisify(execFile);
+
+const runtimeState = loadState();
+
+// In-memory room state for simple multi-player display
+const rooms = {};
+function ensureRoom(room) {
+  rooms[room] ||= { players: {}, ownerPlayerId: null, engineerStatus: 'online' };
+  return rooms[room];
+}
+
+function purgeRoom(roomState) {
+  const now = Date.now();
+  for (const [id, p] of Object.entries(roomState.players)) {
+    if (now - (p.lastSeenAt || 0) > 5 * 60_000) delete roomState.players[id];
+  }
+}
+
+function randomSpawn() {
+  // Spawn on grass tiles only
+  const candidates = [
+    { x: 2 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 3 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 4 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 5 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 6 * 32 + 6, y: 11 * 32 + 6 },
+    { x: 7 * 32 + 6, y: 11 * 32 + 6 },
+  ];
+  const c = candidates[Math.floor(Math.random() * candidates.length)];
+  const colors = ['#60a5fa', '#34d399', '#f472b6', '#f97316', '#a78bfa'];
+  return { ...c, color: colors[Math.floor(Math.random() * colors.length)] };
+}
+const llmConfig = {
+  enabled: Boolean(LLM_API_KEY),
+  baseUrl: LLM_BASE_URL,
+  model: LLM_MODEL,
+};
+
+const npcConfigs = {
+  merchant: {
+    id: 'merchant',
+    name: '商人',
+    handle: '@busman_game_bot',
+    token: MERCHANT_BOT_TOKEN,
+    telegramConnected: false,
+    telegramName: null,
+    systemPrompt: '你是 Pixel Town 的商人。精明、直接、节奏快。擅长交易、物资、金币、委托、情报。回复不超过3句。',
+  },
+  professor: {
+    id: 'professor',
+    name: '教授',
+    handle: '@profeser_game_bot',
+    token: PROFESSOR_BOT_TOKEN,
+    telegramConnected: false,
+    telegramName: null,
+    systemPrompt: '你是 Pixel Town 的教授。冷静、抽象、善于分析规则、设计、系统、叙事。回复不超过3句。',
+  },
+  engineer: {
+    id: 'engineer',
+    name: '工程师',
+    handle: 'local_engineer',
+    telegramConnected: false,
+    telegramName: null,
+    systemPrompt: '你是 Pixel Town 的工程师 Syber。冷静直接，擅长代码、debug、架构和系统设计。回复不超过3句。',
+  },
+};
+
+await Promise.all(Object.values(npcConfigs).filter((npc) => npc.token).map(validateBot));
+if (TELEGRAM_ENABLED) {
+  for (const npc of Object.values(npcConfigs)) {
+    if (npc.token && npc.telegramConnected) startTelegramPolling(npc);
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+
+    // Basic CORS for GitHub Pages (safe default). You can tighten this later.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return json(res, 200, { ok: true });
+
+    if (req.method === 'GET' && url.pathname === '/api/status') {
+      return json(res, 200, buildStatusPayload());
+    }
+
+    // Minimal room registry for displaying joined players
+    if (req.method === 'POST' && url.pathname === '/api/room/join') {
+      const body = await readJson(req);
+      const room = String(body?.room || 'default');
+      const name = String(body?.name || 'Player').slice(0, 32);
+      const playerId = `p_${Math.random().toString(16).slice(2, 10)}`;
+      const spawn = randomSpawn();
+      const r = ensureRoom(room);
+      const isOwner = !r.ownerPlayerId;
+      if (isOwner) r.ownerPlayerId = playerId;
+      r.players[playerId] = {
+        playerId,
+        name,
+        x: spawn.x,
+        y: spawn.y,
+        color: spawn.color,
+        lastSeenAt: Date.now(),
+      };
+      return json(res, 200, { ok: true, room, playerId, ...ensureRoom(room).players[playerId] });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/room/state') {
+      const body = await readJson(req);
+      const room = String(body?.room || 'default');
+      const playerId = String(body?.playerId || '');
+      const x = Number(body?.x);
+      const y = Number(body?.y);
+      if (!playerId || Number.isNaN(x) || Number.isNaN(y)) return json(res, 400, { ok: false, error: 'playerId,x,y required' });
+      const r = ensureRoom(room);
+      const p = r.players[playerId];
+      if (!p) return json(res, 404, { ok: false, error: 'unknown player' });
+      p.x = x; p.y = y; p.lastSeenAt = Date.now();
+      return json(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/room/players') {
+      const room = String(url.searchParams.get('room') || 'default');
+      const r = ensureRoom(room);
+      purgeRoom(r);
+      return json(res, 200, { ok: true, room, players: Object.values(r.players) });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/engineer/status') {
+      const room = String(url.searchParams.get('room') || 'default');
+      const r = ensureRoom(room);
+      return json(res, 200, { ok: true, room, status: r.engineerStatus });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/engineer/status') {
+      const body = await readJson(req);
+      const room = String(body?.room || 'default');
+      const playerId = String(body?.playerId || '');
+      const status = String(body?.status || 'online');
+      const r = ensureRoom(room);
+      if (!playerId || r.ownerPlayerId !== playerId) return json(res, 403, { ok: false, error: 'not owner' });
+      if (!['online', 'offline'].includes(status)) return json(res, 400, { ok: false, error: 'invalid status' });
+      r.engineerStatus = status;
+      return json(res, 200, { ok: true, room, status: r.engineerStatus });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/history') {
+      const npcId = url.searchParams.get('npc');
+      const playerId = String(url.searchParams.get('playerId') || 'Vincent');
+      const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit') || 20)));
+      if (!npcId) return json(res, 400, { ok: false, error: 'npc is required' });
+      return json(res, 200, {
+        ok: true,
+        items: getHistory(npcId, playerId).slice(-limit),
+        memory: getMemorySummary(npcId, playerId),
+      });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/chat') {
+      const body = await readJson(req);
+      const npcId = String(body?.npc || '').trim();
+      const text = String(body?.text || '').trim();
+      const source = String(body?.source || 'game');
+      const playerId = String(body?.playerId || 'Vincent');
+      if (!npcId || !text) return json(res, 400, { ok: false, error: 'npc and text are required' });
+      if (!npcConfigs[npcId]) return json(res, 404, { ok: false, error: 'npc not found' });
+
+      addMessage(npcId, playerId, { role: 'player', source, who: playerId, text, at: Date.now() });
+      updateMemory(npcId, playerId, text, 'player');
+
+      const reply = await generateNpcReply(npcId, text, source, playerId);
+      addMessage(npcId, playerId, { role: 'npc', source: reply.via, who: npcId, text: reply.text, at: Date.now() });
+      updateMemory(npcId, playerId, reply.text, 'npc');
+      saveState();
+
+      return json(res, 200, {
+        ok: true,
+        npc: npcId,
+        reply: reply.text,
+        via: reply.via,
+        memory: getMemorySummary(npcId, playerId),
+      });
+    }
+
+    return serveStatic(res, url.pathname);
+  } catch (error) {
+    console.error(error);
+    return json(res, 500, { ok: false, error: 'internal server error' });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`Pixel Town server running at http://localhost:${PORT}`);
+});
+
+function buildStatusPayload() {
+  return {
+    ok: true,
+    architecture: {
+      mode: 'backend-first',
+      gameChat: true,
+      llmPrimary: true,
+      telegramOptional: true,
+      syberRelayOptional: true,
+    },
+    llm: {
+      enabled: llmConfig.enabled,
+      model: llmConfig.model,
+      baseUrl: llmConfig.baseUrl,
+    },
+    telegram: {
+      enabled: TELEGRAM_ENABLED,
+    },
+    syberRelay: {
+      enabled: SYBER_RELAY_ENABLED,
+      mode: SYBER_RELAY_MODE,
+      sessionId: SYBER_RELAY_SESSION_ID || null,
+      target: SYBER_RELAY_TARGET,
+      timeoutMs: SYBER_RELAY_TIMEOUT_MS,
+    },
+    npcs: Object.fromEntries(Object.entries(npcConfigs).map(([key, npc]) => [key, {
+      id: npc.id,
+      name: npc.name,
+      handle: npc.handle,
+      telegramConnected: npc.telegramConnected,
+      telegramName: npc.telegramName,
+    }]))
+  };
+}
+
+async function generateNpcReply(npcId, input, source, playerId) {
+  // Engineer must ONLY be answered by Syber relay (no rule-engine fallback).
+  if (npcId === 'engineer') {
+    if (!SYBER_RELAY_ENABLED) {
+      return {
+        text: '工程师当前未连接到 Syber（relay 关闭）。请开启 SYBER_RELAY_ENABLED 后再试。',
+        via: 'engineer-offline',
+      };
+    }
+
+    try {
+      const text = await buildSyberRelayReply(input, source, playerId);
+      if (text) return { text, via: `syber-relay:${SYBER_RELAY_MODE}` };
+      return { text: '工程师已连接，但本次未收到回复。请重试。', via: 'engineer-empty' };
+    } catch (error) {
+      const extra = [];
+      if (error?.code) extra.push(`code=${error.code}`);
+      if (error?.signal) extra.push(`signal=${error.signal}`);
+      if (error?.stderr) extra.push(`stderr=${String(error.stderr).slice(0, 500)}`);
+      if (error?.stdout) extra.push(`stdout=${String(error.stdout).slice(0, 500)}`);
+      console.error('Syber relay failed:', error.message, extra.length ? `| ${extra.join(' | ')}` : '');
+      return {
+        text: '工程师暂时不可用（Syber relay 调用失败）。请稍后重试。',
+        via: 'engineer-relay-failed',
+      };
+    }
+  }
+
+  if (llmConfig.enabled) {
+    try {
+      const text = await buildLlmReply(npcId, input, source, playerId);
+      if (text) return { text, via: `llm:${llmConfig.model}` };
+    } catch (error) {
+      console.error(`LLM reply failed for ${npcId}:`, error.message);
+    }
+  }
+  return { text: buildRuleReply(npcId, input, source, playerId), via: llmConfig.enabled ? 'fallback-rule-engine' : 'rule-engine' };
+}
+
+async function buildSyberRelayReply(input, source, playerId) {
+  if (!['local-agent', 'gateway-session'].includes(SYBER_RELAY_MODE)) {
+    throw new Error(`Unsupported Syber relay mode: ${SYBER_RELAY_MODE}`);
+  }
+
+  const prompt = [
+    '你是 Syber，本体身份接管 Pixel Town 里的工程师角色。',
+    `游戏代码仓库位置：${PROJECT_ROOT}`,
+    `工程师记忆文件：${ENGINEER_MEMORY_FILE}`,
+    '你可以读取并更新这个工程师记忆文件，用来保存长期项目理解、玩家偏好、架构决策和待办。',
+    '你可以修改这个游戏仓库里的代码，但范围只限这个目录。',
+    '要求：冷静直接，擅长代码、debug、架构、系统设计。',
+    `玩家：${playerId}`,
+    `来源：${source}`,
+    `玩家消息：${input}`,
+    source === 'emoji-only'
+      ? '约束：你必须只输出 1-3 个表情包作为回复；不要输出任何文字、标点、空格或换行。'
+      : '请只输出工程师要对玩家说的话，不要解释系统实现，不要加前缀。最多 3 句。'
+  ].join('\n');
+
+  const agentArgs = ['agent'];
+  if (SYBER_RELAY_MODE === 'local-agent') {
+    agentArgs.push('--local', '--to', SYBER_RELAY_TARGET);
+  } else {
+    if (!SYBER_RELAY_SESSION_ID) throw new Error('Missing SYBER_RELAY_SESSION_ID for gateway-session relay');
+    agentArgs.push('--session-id', SYBER_RELAY_SESSION_ID);
+  }
+  agentArgs.push('--message', prompt, '--json', '--timeout', String(Math.max(5, Math.ceil(SYBER_RELAY_TIMEOUT_MS / 1000))));
+
+  const { stdout } = await execFileAsync('openclaw', agentArgs, {
+    cwd: __dirname,
+    timeout: SYBER_RELAY_TIMEOUT_MS,
+    maxBuffer: 1024 * 1024,
+  });
+
+  let parsed;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return stdout.trim();
+  }
+
+  if (Array.isArray(parsed?.payloads)) {
+    const textPayload = parsed.payloads.find((item) => typeof item?.text === 'string' && item.text.trim());
+    if (textPayload) return textPayload.text.trim();
+  }
+
+  return parsed?.message || parsed?.reply || parsed?.text || parsed?.output || '';
+}
+
+function buildRuleReply(npcId, input, source, playerId) {
+  const memory = ensureMemory(npcId, playerId);
+  const recall = memory.lastTopic ? `我记得你之前常提 ${memory.lastTopic}。` : '这是我们刚开始聊。';
+
+  if (npcId === 'merchant') {
+    if (/买|金币|卖|货|地图/.test(input)) return `商人：生意可以谈。${recall} 先拿出筹码，再谈货。`;
+    if (/你好|hello|hi/.test(input)) return `商人：你好。${recall}`;
+    return `商人：你说“${input}”。${recall} 有需求就直说，别绕。`;
+  }
+  if (npcId === 'engineer') {
+    if (/bug|报错|错误/.test(input)) return `工程师：先复现，再定位，再修。${recall}`;
+    return `工程师：关于“${input}”，拆模块、定接口、写验证。${recall}`;
+  }
+  if (/规则|设计|系统|玩法/.test(input)) return `教授：规则决定体验。${recall}`;
+  if (/剧情|世界观|故事/.test(input)) return `教授：没有冲突，故事不会成立。${recall}`;
+  return `教授：你提到“${input}”。${recall} 继续。`;
+}
+
+async function buildLlmReply(npcId, input, source, playerId) {
+  const npc = npcConfigs[npcId];
+  const memory = ensureMemory(npcId, playerId);
+  const history = getHistory(npcId, playerId).slice(-10);
+  const messages = [
+    {
+      role: 'system',
+      content: `${npc.systemPrompt}\n架构说明：你是 HTML5 游戏中的 NPC，由本地后端驱动。游戏对话是主入口；Telegram 是可选附加入口。\n玩家：${playerId}\n来源：${source}\n玩家画像：${memory.summary || '暂无'}\n偏好标签：${memory.tags.join(', ') || '暂无'}\n最近主题：${memory.lastTopic || '暂无'}\n要求：保持角色感、承接上下文、不要暴露系统或密钥信息。`
+    },
+    ...history.map((item) => ({
+      role: item.role === 'npc' ? 'assistant' : 'user',
+      content: `${item.who}(${item.source}): ${item.text}`
+    })),
+    { role: 'user', content: `${playerId}(${source}): ${input}` }
+  ];
+
+  const response = await fetch(`${llmConfig.baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${LLM_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: llmConfig.model,
+      temperature: 0.85,
+      max_tokens: 160,
+      messages,
+    }),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`LLM HTTP ${response.status}: ${text.slice(0, 200)}`);
+  }
+
+  const data = await response.json();
+  return data?.choices?.[0]?.message?.content?.trim() || '';
+}
+
+function getHistory(npcId, playerId) {
+  runtimeState.histories[npcId] ||= {};
+  runtimeState.histories[npcId][playerId] ||= [];
+  return runtimeState.histories[npcId][playerId];
+}
+
+function addMessage(npcId, playerId, item) {
+  const history = getHistory(npcId, playerId);
+  history.push(item);
+  runtimeState.histories[npcId][playerId] = history.slice(-100);
+}
+
+function ensureMemory(npcId, playerId) {
+  runtimeState.memories[npcId] ||= {};
+  runtimeState.memories[npcId][playerId] ||= {
+    tags: [],
+    summary: '',
+    lastTopic: '',
+    lastSeenAt: 0,
+    relation: '初识',
+  };
+  return runtimeState.memories[npcId][playerId];
+}
+
+function updateMemory(npcId, playerId, text, role) {
+  const memory = ensureMemory(npcId, playerId);
+  const tags = detectTags(text);
+  memory.tags = [...new Set([...memory.tags, ...tags])].slice(-8);
+  memory.lastTopic = tags[0] || memory.lastTopic || '';
+  memory.lastSeenAt = Date.now();
+  if (!memory.summary) memory.summary = `${playerId} 刚开始和 ${npcConfigs[npcId].name} 交流。`;
+  if (role === 'player') memory.summary = `${playerId} 常聊：${memory.tags.join('、') || '普通话题'}。最近在聊 ${memory.lastTopic || '一般内容'}。`;
+  if (memory.tags.includes('交易')) memory.relation = '潜在客户';
+  if (memory.tags.includes('设计') || memory.tags.includes('规则')) memory.relation = '研究对象';
+  if (memory.tags.includes('错误') || memory.tags.includes('工程')) memory.relation = npcId === 'engineer' ? 'Syber 的协作对象' : '技术合作者';
+}
+
+function getMemorySummary(npcId, playerId) {
+  const memory = ensureMemory(npcId, playerId);
+  return {
+    relation: memory.relation,
+    summary: memory.summary || '暂无摘要',
+    tags: memory.tags,
+    lastTopic: memory.lastTopic || '暂无',
+    lastSeenAt: memory.lastSeenAt,
+  };
+}
+
+function detectTags(text) {
+  const tags = [];
+  if (/买|卖|金币|货|商店|交易/.test(text)) tags.push('交易');
+  if (/规则|设计|系统|玩法/.test(text)) tags.push('设计');
+  if (/剧情|故事|世界观/.test(text)) tags.push('叙事');
+  if (/bug|报错|错误|修复/.test(text)) tags.push('错误');
+  if (/工程|架构|接口|模块/.test(text)) tags.push('工程');
+  if (/任务|委托|研究/.test(text)) tags.push('任务');
+  return tags;
+}
+
+async function validateBot(npc) {
+  try {
+    const data = await telegramApi(npc.token, 'getMe');
+    if (data?.ok) {
+      npc.telegramConnected = true;
+      npc.telegramName = data.result?.username || data.result?.first_name || null;
+    }
+  } catch (error) {
+    console.error(`Failed to validate ${npc.name}:`, error.message);
+  }
+}
+
+async function startTelegramPolling(npc) {
+  const state = ensurePollingState(npc.id);
+  while (true) {
+    try {
+      const data = await telegramApi(npc.token, 'getUpdates', {
+        offset: state.updateOffset + 1,
+        timeout: 25,
+        allowed_updates: ['message']
+      });
+      if (data?.ok && Array.isArray(data.result)) {
+        for (const update of data.result) {
+          state.updateOffset = Math.max(state.updateOffset, update.update_id);
+          const message = update.message;
+          const text = message?.text?.trim();
+          const chatId = message?.chat?.id;
+          const who = `${message?.from?.username || message?.from?.id || 'telegram-user'}`;
+          if (!text || !chatId) continue;
+          if (text.startsWith('/start')) {
+            await telegramApi(npc.token, 'sendMessage', { chat_id: chatId, text: `${npc.name}：我已接入 Pixel Town。游戏主流程走本地 NPC 后端，Telegram 是附加入口。` });
+            continue;
+          }
+          addMessage(npc.id, who, { role: 'player', source: 'telegram', who, text, at: Date.now() });
+          updateMemory(npc.id, who, text, 'player');
+          const reply = await generateNpcReply(npc.id, text, 'telegram', who);
+          addMessage(npc.id, who, { role: 'npc', source: reply.via, who: npc.id, text: reply.text, at: Date.now() });
+          updateMemory(npc.id, who, reply.text, 'npc');
+          saveState();
+          await telegramApi(npc.token, 'sendMessage', { chat_id: chatId, text: reply.text });
+        }
+      }
+    } catch (error) {
+      console.error(`Polling ${npc.name} failed:`, error.message);
+      await sleep(3000);
+    }
+  }
+}
+
+function ensurePollingState(npcId) {
+  runtimeState.polling[npcId] ||= { updateOffset: 0 };
+  return runtimeState.polling[npcId];
+}
+
+function loadState() {
+  if (!fs.existsSync(STATE_PATH)) return { polling: {}, histories: {}, memories: {} };
+  try {
+    const data = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+    data.polling ||= {};
+    data.histories ||= {};
+    data.memories ||= {};
+    return data;
+  } catch {
+    return { polling: {}, histories: {}, memories: {} };
+  }
+}
+
+function saveState() {
+  fs.writeFileSync(STATE_PATH, JSON.stringify(runtimeState, null, 2));
+}
+
+async function telegramApi(token, method, payload) {
+  const init = payload
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+    : { method: 'GET' };
+  const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, init);
+  return response.json();
+}
+
+function loadEnv(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    if (!line || line.trim().startsWith('#')) continue;
+    const index = line.indexOf('=');
+    if (index === -1) continue;
+    const key = line.slice(0, index).trim();
+    const value = line.slice(index + 1).trim();
+    if (key && !(key in process.env)) process.env[key] = value;
+  }
+}
+
+async function readJson(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? JSON.parse(raw) : {};
+}
+
+function json(res, statusCode, payload) {
+  res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(payload));
+}
+
+function serveStatic(res, pathname) {
+  const target = pathname === '/' ? '/index.html' : pathname;
+  const filePath = path.join(__dirname, target);
+  if (!filePath.startsWith(__dirname)) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    res.writeHead(404); res.end('Not Found'); return;
+  }
+  const ext = path.extname(filePath);
+  const types = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+  };
+  res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream' });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
