@@ -32,6 +32,11 @@ const execFileAsync = promisify(execFile);
 
 const runtimeState = loadState();
 
+// Agentsparty Rooms publish registry (minimal, file-backed)
+const ROOMS_REGISTRY_PATH = path.join(__dirname, 'rooms-registry.json');
+const roomsRegistry = loadRoomsRegistry();
+const publishKeys = parsePublishKeys(process.env.AP_PARTY_PUBLISH_KEYS || '');
+
 // In-memory room state for simple multi-player display
 const rooms = {};
 function ensureRoom(room) {
@@ -44,6 +49,51 @@ function purgeRoom(roomState) {
   for (const [id, p] of Object.entries(roomState.players)) {
     if (now - (p.lastSeenAt || 0) > 5 * 60_000) delete roomState.players[id];
   }
+}
+
+function loadRoomsRegistry() {
+  try {
+    const raw = fs.readFileSync(ROOMS_REGISTRY_PATH, 'utf-8');
+    const data = JSON.parse(raw);
+    if (data && typeof data === 'object') {
+      data.rooms ||= {};
+      return data;
+    }
+  } catch {
+    // ignore
+  }
+  return { rooms: {} };
+}
+
+function saveRoomsRegistry() {
+  try {
+    fs.writeFileSync(ROOMS_REGISTRY_PATH, JSON.stringify(roomsRegistry, null, 2));
+  } catch {
+    // ignore
+  }
+}
+
+function parsePublishKeys(s) {
+  // Format: "publisherId:key,publisherId2:key2"
+  const out = {};
+  for (const part of String(s || '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    const idx = part.indexOf(':');
+    if (idx === -1) continue;
+    const id = part.slice(0, idx).trim();
+    const key = part.slice(idx + 1).trim();
+    if (id && key) out[id] = key;
+  }
+  return out;
+}
+
+function isValidRoomId(room) {
+  return /^[0-9]{12}$/.test(String(room || ''));
+}
+
+function generateRoomId() {
+  let s = '';
+  for (let i = 0; i < 12; i++) s += Math.floor(Math.random() * 10);
+  return s;
 }
 
 function randomSpawn() {
@@ -114,6 +164,83 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return json(res, 200, buildStatusPayload());
+    }
+
+    // --- Agentsparty publish registry (Phase 2: minimal) ---
+    if (req.method === 'GET' && url.pathname === '/api/rooms') {
+      const items = Object.values(roomsRegistry.rooms || {}).sort((a, b) => String(a.room).localeCompare(String(b.room)));
+      return json(res, 200, { ok: true, rooms: items });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/rooms/allocate') {
+      const body = await readJson(req);
+      const publisherId = String(body?.publisherId || '').trim();
+      const key = String(body?.publishKey || '').trim();
+      if (!publisherId || !key) return json(res, 400, { ok: false, error: 'publisherId,publishKey required' });
+      if (!publishKeys[publisherId] || publishKeys[publisherId] !== key) return json(res, 403, { ok: false, error: 'invalid key' });
+
+      let room = generateRoomId();
+      let tries = 0;
+      while (roomsRegistry.rooms[room] && tries < 20) { room = generateRoomId(); tries++; }
+      if (roomsRegistry.rooms[room]) return json(res, 500, { ok: false, error: 'alloc failed' });
+
+      // reserve (not published yet)
+      roomsRegistry.rooms[room] = {
+        room,
+        frontUrl: '',
+        apiUrl: '',
+        publisherId,
+        status: 'reserved',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      saveRoomsRegistry();
+      return json(res, 200, { ok: true, room });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/rooms/publish') {
+      const body = await readJson(req);
+      const room = String(body?.room || '').trim();
+      const publisherId = String(body?.publisherId || '').trim();
+      const key = String(body?.publishKey || '').trim();
+      const frontUrl = String(body?.frontUrl || '').trim();
+      const apiUrl = String(body?.apiUrl || '').trim();
+
+      if (!isValidRoomId(room)) return json(res, 400, { ok: false, error: 'room must be 12 digits' });
+      if (!publisherId || !key) return json(res, 400, { ok: false, error: 'publisherId,publishKey required' });
+      if (!publishKeys[publisherId] || publishKeys[publisherId] !== key) return json(res, 403, { ok: false, error: 'invalid key' });
+      if (!frontUrl || !apiUrl) return json(res, 400, { ok: false, error: 'frontUrl,apiUrl required' });
+
+      const existing = roomsRegistry.rooms[room];
+      if (existing && existing.publisherId && existing.publisherId !== publisherId) {
+        return json(res, 409, { ok: false, error: 'room taken' });
+      }
+
+      roomsRegistry.rooms[room] = {
+        room,
+        frontUrl,
+        apiUrl,
+        publisherId,
+        status: 'published',
+        createdAt: existing?.createdAt || Date.now(),
+        updatedAt: Date.now(),
+      };
+      saveRoomsRegistry();
+      return json(res, 200, { ok: true, room, roomUrl: `/r/${room}` });
+    }
+
+    if (req.method === 'GET' && url.pathname.startsWith('/r/')) {
+      const room = url.pathname.split('/').filter(Boolean)[1] || '';
+      if (!isValidRoomId(room)) return text(res, 404, 'Not Found');
+      const entry = roomsRegistry.rooms[room];
+      if (!entry || entry.status !== 'published') return text(res, 404, 'Not Found');
+
+      const dest = new URL(entry.frontUrl);
+      dest.searchParams.set('room', room);
+      dest.searchParams.set('api', entry.apiUrl);
+      res.statusCode = 302;
+      res.setHeader('Location', dest.toString());
+      return res.end();
     }
 
     // Minimal room registry for displaying joined players
