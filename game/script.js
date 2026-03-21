@@ -44,7 +44,7 @@ const roomFromQuery = (() => {
   }
 })();
 const mineRoomStored = (localStorage.getItem('mineRoom') || '').trim();
-const room = (roomFromQuery || mineRoomStored || 'default').trim();
+const room = (roomFromQuery || mineRoomStored || '00000001').trim();
 
 // Allow front-end to talk to a separately hosted back-end (e.g. GitHub Pages → Render/VPS)
 // Priority: ?api=<url> → localStorage.apiBaseUrl → same-origin
@@ -517,7 +517,7 @@ if (roomDisplayEl) {
   const urlRoom = pathMatch ? pathMatch[1] : null;
   const params = new URLSearchParams(window.location.search);
   const paramRoom = params.get('room');
-  const displayRoom = urlRoom || paramRoom || room || 'default';
+  const displayRoom = urlRoom || paramRoom || room || '00000001';
   roomDisplayEl.textContent = `Room: #${displayRoom}`;
 }
 
