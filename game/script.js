@@ -495,18 +495,32 @@ function sanitizeRoomDigits(s) {
   return String(s || '').replace(/\D+/g, '').slice(0, 8);
 }
 
+function normalizeRoomId8(raw) {
+  const digits = sanitizeRoomDigits(raw);
+  if (!digits) return '';
+  return digits.padStart(8, '0');
+}
+
 if (roomSearchInput) {
   roomSearchInput.addEventListener('input', () => {
+    // While typing, keep only digits (max 8).
     const v = sanitizeRoomDigits(roomSearchInput.value);
     if (roomSearchInput.value !== v) roomSearchInput.value = v;
+  });
+
+  roomSearchInput.addEventListener('blur', () => {
+    // Requirement: show 8 digits in the search box.
+    const v = normalizeRoomId8(roomSearchInput.value);
+    if (v) roomSearchInput.value = v;
   });
 }
 
 if (roomSearchForm) {
   roomSearchForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const roomId = sanitizeRoomDigits(roomSearchInput?.value);
+    const roomId = normalizeRoomId8(roomSearchInput?.value);
     if (!roomId) return;
+    if (roomSearchInput) roomSearchInput.value = roomId;
     // Save as mine + jump through redirect
     try { localStorage.setItem('mineRoom', roomId); } catch {}
     updateMineLink();
