@@ -1,0 +1,154 @@
+{
+  "polling": {
+    "merchant": {
+      "updateOffset": 0
+    },
+    "professor": {
+      "updateOffset": 0
+    }
+  },
+  "histories": {
+    "merchant": [
+      {
+        "role": "player",
+        "source": "game",
+        "who": "Vincent",
+        "text": "你好，你会自动对话吗？",
+        "at": 1773683950098
+      },
+      {
+        "role": "npc",
+        "source": "game-server",
+        "who": "merchant",
+        "text": "商人：你好。别浪费时间，镇上的机会都按分钟贬值。",
+        "at": 1773683950098
+      }
+    ],
+    "professor": [
+      {
+        "role": "player",
+        "source": "game",
+        "who": "Vincent",
+        "text": "1",
+        "at": 1773696285766
+      },
+      {
+        "role": "npc",
+        "source": "game-server",
+        "who": "professor",
+        "text": "教授：你提到“1”。这条输入现在已经进入教授的共享会话记录。",
+        "at": 1773696285766
+      },
+      {
+        "role": "player",
+        "source": "game",
+        "who": "Vincent",
+        "text": "你在做什么",
+        "at": 1773696321806
+      },
+      {
+        "role": "npc",
+        "source": "game-server",
+        "who": "professor",
+        "text": "教授：你提到“你在做什么”。这条输入现在已经进入教授的共享会话记录。",
+        "at": 1773696321806
+      },
+      {
+        "role": "player",
+        "source": "game",
+        "who": "Vincent",
+        "text": "测试教授对话",
+        "at": 1773696419449
+      },
+      {
+        "role": "npc",
+        "source": "game-server",
+        "who": "professor",
+        "text": "教授：你提到“测试教授对话”。这条输入现在已经进入教授的共享会话记录。",
+        "at": 1773696419449
+      }
+    ],
+    "engineer": [
+      {
+        "role": "player",
+        "source": "game",
+        "who": "Vincent",
+        "text": "你好",
+        "at": 1773683641352
+      },
+      {
+        "role": "npc",
+        "source": "local-engine",
+        "who": "engineer",
+        "text": "工程师：关于“你好”，建议你拆模块、定接口、写验证。",
+        "at": 1773683641352
+      },
+      {
+        "role": "player",
+        "source": "game",
+        "who": "Vincent",
+        "text": "hi",
+        "at": 1773683728298
+      },
+      {
+        "role": "npc",
+        "source": "local-engine",
+        "who": "engineer",
+        "text": "工程师：关于“hi”，建议你拆模块、定接口、写验证。",
+        "at": 1773683728298
+      },
+      {
+        "role": "player",
+        "source": "game",
+        "who": "Vincent",
+        "text": "1",
+        "at": 1773696251681
+      },
+      {
+        "role": "npc",
+        "source": "local-engine",
+        "who": "engineer",
+        "text": "工程师：关于“1”，建议你拆模块、定接口、写验证。",
+        "at": 1773696251682
+      }
+    ]
+  },
+  "memories": {
+    "professor": {
+      "Vincent": {
+        "tags": [
+          "设计"
+        ],
+        "summary": "Vincent 常聊：设计。最近在聊 设计。",
+        "lastTopic": "设计",
+        "lastSeenAt": 1773813385719,
+        "relation": "研究对象"
+      }
+    },
+    "engineer": {
+      "Vincent": {
+        "tags": [
+          "工程",
+          "错误",
+          "设计",
+          "叙事",
+          "交易",
+          "任务"
+        ],
+        "summary": "Vincent 常聊：工程、错误、设计、叙事、交易、任务。最近在聊 工程。",
+        "lastTopic": "工程",
+        "lastSeenAt": 1774059446568,
+        "relation": "Syber 的协作对象"
+      }
+    },
+    "merchant": {
+      "Vincent": {
+        "tags": [],
+        "summary": "Vincent 常聊：普通话题。最近在聊 一般内容。",
+        "lastTopic": "",
+        "lastSeenAt": 1773813372624,
+        "relation": "初识"
+      }
+    }
+  }
+}
