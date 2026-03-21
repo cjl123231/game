@@ -67,12 +67,14 @@ function loadRoomsRegistry() {
     const data = JSON.parse(raw);
     if (data && typeof data === 'object') {
       data.rooms ||= {};
+      data.meta ||= { nextSeq: 10 };
+      if (typeof data.meta.nextSeq !== 'number') data.meta.nextSeq = 10;
       return data;
     }
   } catch {
     // ignore
   }
-  return { rooms: {} };
+  return { rooms: {}, meta: { nextSeq: 10 } };
 }
 
 function saveRoomsRegistry() {
@@ -254,10 +256,50 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, room: existingByPublisher.room, reused: true, status: existingByPublisher.status });
       }
 
-      let room = generateRoomId();
-      let tries = 0;
-      while (roomsRegistry.rooms[room] && tries < 50) { room = generateRoomId(); tries++; }
-      if (roomsRegistry.rooms[room]) return json(res, 500, { ok: false, error: 'alloc failed' });
+      // Allocation policy:
+      // - Reserve 00000001..00000009 (never allocate)
+      // - Allocate sequentially 00000010..00001000
+      // - After 00001000: random
+      roomsRegistry.meta ||= { nextSeq: 10 };
+      if (typeof roomsRegistry.meta.nextSeq !== 'number') roomsRegistry.meta.nextSeq = 10;
+
+      const fmt = (n) => String(n).padStart(8, '0');
+      let room = '';
+      let mode = 'random';
+
+      if (roomsRegistry.meta.nextSeq <= 1000) {
+        mode = 'sequential';
+        let seq = roomsRegistry.meta.nextSeq;
+        let guard = 0;
+        while (seq <= 1000 && guard < 2000) {
+          const candidate = fmt(seq);
+          // skip reserved range implicitly because seq starts at 10
+          if (!roomsRegistry.rooms[candidate]) {
+            room = candidate;
+            roomsRegistry.meta.nextSeq = seq + 1;
+            break;
+          }
+          seq += 1;
+          guard += 1;
+        }
+      }
+
+      if (!room) {
+        // Random after 1000 (or if sequential space exhausted)
+        mode = 'random';
+        let tries = 0;
+        while (tries < 200) {
+          const candidate = generateRoomId();
+          // never allocate reserved 00000001..00000009
+          if (/^0000000[1-9]$/.test(candidate)) { tries++; continue; }
+          // never allocate 00000010..00001000 if we still want that range to be sequential-only
+          if (Number(candidate) >= 10 && Number(candidate) <= 1000) { tries++; continue; }
+          if (!roomsRegistry.rooms[candidate]) { room = candidate; break; }
+          tries++;
+        }
+      }
+
+      if (!room) return json(res, 500, { ok: false, error: 'alloc failed' });
 
       // reserve (not published yet)
       roomsRegistry.rooms[room] = {
@@ -270,7 +312,7 @@ const server = http.createServer(async (req, res) => {
         updatedAt: Date.now(),
       };
       saveRoomsRegistry();
-      return json(res, 200, { ok: true, room });
+      return json(res, 200, { ok: true, room, mode });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/rooms/publish') {
