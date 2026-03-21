@@ -94,7 +94,7 @@ body {
 
 .room-name {
   font-size: 12px;
-  color: #fcd34d;
+  color: var(--accent);
   text-align: center;
 }
 

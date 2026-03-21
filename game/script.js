@@ -78,7 +78,7 @@ function renderRoomGrid() {
 
   const name = document.createElement('div');
   name.className = 'room-name';
-  name.textContent = `房间 ${roomId}`;
+  name.textContent = roomId;
 
   a.appendChild(icon);
   a.appendChild(name);
