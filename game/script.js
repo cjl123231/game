@@ -54,7 +54,9 @@ const room = (roomFromQuery || mineRoomStored || '00000001').trim();
     const urlRoom = pathMatch ? pathMatch[1] : null;
     const params = new URLSearchParams(window.location.search);
     const paramRoom = params.get('room');
-    const displayRoom = urlRoom || paramRoom || room || '00000001';
+    // 首页默认 00000001，其他情况使用 URL 参数或 room 变量
+    const isHomePage = !urlRoom && !paramRoom;
+    const displayRoom = isHomePage ? '00000001' : (urlRoom || paramRoom || room || '00000001');
     roomDisplayEl.textContent = `Room: #${displayRoom}`;
   }
 })();
