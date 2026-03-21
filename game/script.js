@@ -1,20 +1,13 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const dialogue = document.getElementById('dialogue');
-const activeNpcLabel = document.getElementById('activeNpc');
 const chatForm = document.getElementById('chatForm');
 const emojiInput = document.getElementById('emojiInput');
 const chatLog = document.getElementById('chatLog');
-const roomGridEl = document.getElementById('roomGrid');
 const mineLink = document.getElementById('mineLink');
 const bgm = document.getElementById('bgm');
 const bgmToggle = document.getElementById('bgmToggle');
 const roomSearchForm = document.getElementById('roomSearchForm');
 const roomSearchInput = document.getElementById('roomSearch');
-const engineerStatusSection = document.getElementById('engineerStatusSection');
-const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
-const engineerStatusSwitch = document.getElementById('engineerStatusSwitch');
-const engineerStatusIndicator = document.getElementById('engineerStatusIndicator');
 
 const tileSize = 32;
 const mapCols = 20;
@@ -222,13 +215,7 @@ function update() {
   nearEngineer = dist < 42;
 
   if (nearEngineer && !wasNear) {
-    activeNpcLabel.textContent = '当前角色：工程师';
-    dialogue.textContent = '靠近了工程师。输入多个表情后发送。';
     emojiInput.focus();
-  }
-  if (!nearEngineer && wasNear) {
-    activeNpcLabel.textContent = '当前未锁定角色';
-    dialogue.textContent = '靠近工程师开始对话。';
   }
 }
 
@@ -329,7 +316,6 @@ chatForm.addEventListener('submit', async (e) => {
   // Offline: never call bot/back-end thinking, reply locally.
   if (engineerMode === 'offline') {
     appendChat('npc', '工程师', '😴');
-    dialogue.textContent = '工程师离线。';
     return;
   }
 
@@ -347,12 +333,10 @@ chatForm.addEventListener('submit', async (e) => {
     const replyEmojis = extractEmojis(String(data.reply || ''));
     const reply = replyEmojis.length ? replyEmojis.join('') : engineerReply(emojis); // last-resort fallback
     appendChat('npc', '工程师', reply);
-    dialogue.textContent = '表情包已发送。';
   } catch {
     // Fallback: local heuristic
     const reply = engineerReply(emojis);
     appendChat('npc', '工程师', reply);
-    dialogue.textContent = '表情包已发送（fallback）。';
   }
 });
 
@@ -368,32 +352,12 @@ window.addEventListener('keyup', (e) => {
 // Layout mode toggle: AUTO → MOBILE → DESKTOP
 const layoutToggle = document.getElementById('layoutToggle');
 const layoutModes = ['auto', 'mobile', 'desktop'];
-const layoutModeLabel = { auto: '自适应', mobile: '手机', desktop: '桌面' };
-let layoutMode = localStorage.getItem('layoutMode') || 'auto';
-
-function applyLayoutMode() {
-  document.body.classList.remove('layout-mobile', 'layout-desktop');
-  if (layoutMode === 'mobile') document.body.classList.add('layout-mobile');
-  if (layoutMode === 'desktop') document.body.classList.add('layout-desktop');
-  if (layoutToggle) layoutToggle.textContent = layoutModeLabel[layoutMode] || '自适应';
-}
-
-if (layoutToggle) {
-  layoutToggle.addEventListener('click', () => {
-    const idx = layoutModes.indexOf(layoutMode);
-    layoutMode = layoutModes[(idx + 1) % layoutModes.length];
-    localStorage.setItem('layoutMode', layoutMode);
-    applyLayoutMode();
-  });
-}
-applyLayoutMode();
-
 // Mobile D-pad (touch)
 const dpad = document.getElementById('dpad');
 if (dpad) {
   const press = (key, down) => {
     keys[key] = down;
-    keys[key.toLowerCase?.() || key] = down;
+    keys[key.toLowerCase?.() || e.key] = down;
   };
 
   dpad.querySelectorAll('[data-key]').forEach((btn) => {
@@ -510,9 +474,6 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-activeNpcLabel.textContent = '当前未锁定角色';
-dialogue.textContent = '靠近工程师开始对话。';
-
 function updateMineLink() {
   if (!mineLink) return;
   const mineRoom = (localStorage.getItem('mineRoom') || '').trim();
@@ -584,21 +545,6 @@ function setupBgm() {
 
 setupBgm();
 updateMineLink();
-renderRoomGrid();
-
-// 更新房间号显示（优先从URL获取）
-const currentRoomEl = document.getElementById('currentRoom');
-if (currentRoomEl) {
-  // 从URL路径获取房间号 (如 /r/00000010)
-  const pathMatch = window.location.pathname.match(/\/r\/(\d+)/);
-  const urlRoom = pathMatch ? pathMatch[1] : null;
-  // 从URL参数获取 (如 ?room=00000010)
-  const params = new URLSearchParams(window.location.search);
-  const paramRoom = params.get('room');
-  // 使用优先级: URL路径 > URL参数 > 变量
-  const displayRoom = urlRoom || paramRoom || room || 'default';
-  currentRoomEl.textContent = `Room: #${displayRoom}`;
-}
 
 joinRoom().then(() => {
   pollPlayers();
@@ -610,12 +556,6 @@ joinRoom().then(() => {
 
   // Heartbeat: keep presence even if rAF is throttled (mobile background)
   setInterval(postState, 2000);
-
-  if (engineerStatusSwitch) {
-    engineerStatusSwitch.addEventListener('change', () => {
-      setEngineerStatus(engineerStatusSwitch.checked ? 'offline' : 'online');
-    });
-  }
 });
 
 loop();

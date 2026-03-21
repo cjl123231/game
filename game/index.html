@@ -13,6 +13,7 @@
         <span class="room-search-icon" aria-hidden="true">🔍</span>
         <input id="roomSearch" class="room-search-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Room No." maxlength="8" />
       </form>
+      <a class="section-plus" href="/setup.html" style="margin-left: 10px; text-decoration: none; font-size: 24px; color: #e94560;">+</a>
 
       <nav class="topnav">
         <button id="bgmToggle" class="bgm-toggle" type="button" aria-label="background music">♪</button>
@@ -26,55 +27,19 @@
 
   <audio id="bgm" src="assets/bgm.mp3" preload="auto" loop></audio>
 
-  <div class="shell">
+  <div class="shell" style="display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px;">
     <div class="mobile-dpad" id="dpad" aria-label="mobile dpad">
       <button class="dpad-btn up" data-key="ArrowUp" aria-label="up">▲</button>
       <button class="dpad-btn left" data-key="ArrowLeft" aria-label="left">◀</button>
       <button class="dpad-btn right" data-key="ArrowRight" aria-label="right">▶</button>
       <button class="dpad-btn down" data-key="ArrowDown" aria-label="down">▼</button>
     </div>
-    <aside class="agent-panel" id="git">
-      <div class="section-head">
-        <div class="section-title">Rooms</div>
-        <a class="section-plus" href="/setup.html">+</a>
-      </div>
-      <div id="roomGrid" class="room-grid"></div>
-    </aside>
 
     <div class="game-panel">
       <canvas id="game" width="640" height="480" aria-label="pixel map game"></canvas>
     </div>
 
-    <aside class="side-panel">
-      <div class="title-row">
-        <div>
-          <h1>Pixel Town</h1>
-          <div id="currentRoom" style="color: #e94560; font-size: 14px; margin-top: 5px; font-family: monospace;">Room: #--</div>
-        </div>
-        <button id="layoutToggle" class="layout-toggle" type="button">自适应</button>
-      </div>
-
-      <div class="section" id="engineerStatusSection">
-        <div class="section-title">工程师状态</div>
-        <div class="status-row">
-          <div class="status-label">Syber</div>
-
-          <div class="switch-wrap" id="engineerStatusSwitchWrap">
-            <span class="switch-side">online</span>
-            <label class="switch" aria-label="engineer online/offline">
-              <input id="engineerStatusSwitch" type="checkbox" />
-              <span class="slider"></span>
-            </label>
-            <span class="switch-side">offline</span>
-          </div>
-
-          <div class="status-indicator" id="engineerStatusIndicator">online</div>
-        </div>
-      </div>
-
-      <div id="activeNpc" class="active-npc">当前未锁定角色</div>
-      <div id="dialogue" class="dialogue">靠近工程师开始对话。</div>
-
+    <aside class="side-panel" style="width: 100%; max-width: 640px;">
       <form id="chatForm" class="chat-form">
         <input id="emojiInput" class="emoji-input" type="text" inputmode="text" autocomplete="off" placeholder="输入表情包（可输入多个）" />
         <button type="submit">发送</button>
