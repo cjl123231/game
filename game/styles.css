@@ -166,7 +166,7 @@ h1 {
 }
 
 .section-title {
-  margin-bottom: 8px;
+  margin-bottom: 0;
   color: #fcd34d;
   font-weight: bold;
 }
@@ -177,7 +177,7 @@ h1 {
   display: grid;
   place-items: center;
   text-decoration: none;
-  color: var(--accent);
+  color: #fff;
   border: 2px solid var(--line);
   background: rgba(11, 18, 32, 0.85);
   font-weight: bold;
