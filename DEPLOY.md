@@ -52,3 +52,16 @@ If you see nobody else:
 - confirm the backend URL is correct
 - confirm the backend is running
 - check browser console/network for CORS or 404 errors
+
+## 5) One-command sync (Git + agentsparty.party)
+
+After local code changes, run:
+
+```bash
+./sync_deploy.sh "feat: your update note"
+```
+
+What it does:
+- commits and pushes current branch to GitHub
+- restarts local `node server.js` on `:8787`
+- verifies both local and `https://agentsparty.party` return `200`
