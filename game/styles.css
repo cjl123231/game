@@ -146,32 +146,44 @@ body {
 .mobile-dpad {
   display: none;
   position: fixed;
-  left: 14px;
-  bottom: 14px;
+  top: 68px; /* below the topbar */
+  left: 50%;
+  transform: translateX(-50%);
   width: 160px;
   height: 160px;
-  z-index: 10;
+  z-index: 30;
+  pointer-events: none; /* allow only buttons to capture */
+}
+
+@media (max-width: 640px) {
+  .mobile-dpad { display: block; }
 }
 
 .dpad-btn {
   position: absolute;
-  width: 56px;
-  height: 56px;
-  background: rgba(11, 18, 32, 0.85);
-  border: 2px solid var(--line);
-  color: #fff;
+  width: 52px;
+  height: 52px;
+  background: rgba(255, 255, 255, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.95);
   font: inherit;
   font-size: 18px;
-  border-radius: 12px;
+  border-radius: 14px;
   touch-action: none;
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
-.dpad-btn:active { border-color: var(--accent); }
+.dpad-btn:active {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.85);
+}
 
-.dpad-btn.up { left: 52px; top: 0; }
-.dpad-btn.down { left: 52px; bottom: 0; }
-.dpad-btn.left { left: 0; top: 52px; }
-.dpad-btn.right { right: 0; top: 52px; }
+.dpad-btn.up { left: 54px; top: 0; }
+.dpad-btn.down { left: 54px; bottom: 0; }
+.dpad-btn.left { left: 0; top: 54px; }
+.dpad-btn.right { right: 0; top: 54px; }
 
 .game-panel, .side-panel, .agent-panel {
   background: rgba(17, 24, 39, 0.96);
