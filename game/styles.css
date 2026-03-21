@@ -57,6 +57,12 @@ body {
   margin-left: 6px;
 }
 
+.room-search-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .room-search-input {
   width: 86px;
   background: rgba(11, 18, 32, 0.85);
@@ -65,6 +71,12 @@ body {
   padding: 6px 10px;
   font: inherit;
   font-size: 12px;
+}
+
+.room-search-label {
+  font-size: 10px;
+  color: #9ca3af;
+  line-height: 1;
 }
 
 .room-search-input:focus {
