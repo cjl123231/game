@@ -37,6 +37,16 @@ const ROOMS_REGISTRY_PATH = path.join(__dirname, 'rooms-registry.json');
 const roomsRegistry = loadRoomsRegistry();
 const publishKeys = parsePublishKeys(process.env.AP_PARTY_PUBLISH_KEYS || '');
 
+// Optional: on user forks/backends, auto-register to the central Agentsparty registry
+const AP_PARTY_BASE_URL = (process.env.AP_PARTY_BASE_URL || '').replace(/\/$/, '');
+const AP_PARTY_REGISTER_ON_START = process.env.AP_PARTY_REGISTER_ON_START === '1';
+const AP_PARTY_PUBLISHER_ID = process.env.AP_PARTY_PUBLISHER_ID || '';
+const AP_PARTY_PUBLISH_KEY = process.env.AP_PARTY_PUBLISH_KEY || '';
+const AP_PARTY_FRONT_URL = process.env.AP_PARTY_FRONT_URL || '';
+const AP_PARTY_PUBLIC_API_URL = process.env.AP_PARTY_PUBLIC_API_URL || '';
+const AP_PARTY_ROOM = process.env.AP_PARTY_ROOM || '';
+const AP_PARTY_ROOM_FILE = path.join(__dirname, '.ap_party_room');
+
 // In-memory room state for simple multi-player display
 const rooms = {};
 function ensureRoom(room) {
@@ -94,6 +104,57 @@ function generateRoomId() {
   let s = '';
   for (let i = 0; i < 12; i++) s += Math.floor(Math.random() * 10);
   return s;
+}
+
+async function registerOnStartIfConfigured() {
+  if (!AP_PARTY_REGISTER_ON_START) return;
+  if (!AP_PARTY_BASE_URL) return;
+  if (!AP_PARTY_PUBLISHER_ID || !AP_PARTY_PUBLISH_KEY || !AP_PARTY_FRONT_URL || !AP_PARTY_PUBLIC_API_URL) return;
+
+  try {
+    // Try to reuse persisted room id
+    let room = '';
+    try {
+      room = fs.readFileSync(AP_PARTY_ROOM_FILE, 'utf-8').trim();
+    } catch {
+      // ignore
+    }
+
+    // If operator provided a fixed room, prefer it
+    if (AP_PARTY_ROOM && isValidRoomId(AP_PARTY_ROOM)) room = AP_PARTY_ROOM;
+
+    if (!isValidRoomId(room)) {
+      // Allocate a new room id from central registry
+      const allocRes = await fetch(`${AP_PARTY_BASE_URL}/api/rooms/allocate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publisherId: AP_PARTY_PUBLISHER_ID, publishKey: AP_PARTY_PUBLISH_KEY }),
+      });
+      const alloc = await allocRes.json().catch(() => ({}));
+      if (alloc?.ok && isValidRoomId(alloc.room)) room = alloc.room;
+    }
+
+    if (!isValidRoomId(room)) return;
+
+    const pubRes = await fetch(`${AP_PARTY_BASE_URL}/api/rooms/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        room,
+        publisherId: AP_PARTY_PUBLISHER_ID,
+        publishKey: AP_PARTY_PUBLISH_KEY,
+        frontUrl: AP_PARTY_FRONT_URL,
+        apiUrl: AP_PARTY_PUBLIC_API_URL,
+      }),
+    });
+    const pub = await pubRes.json().catch(() => ({}));
+    if (pub?.ok) {
+      try { fs.writeFileSync(AP_PARTY_ROOM_FILE, room); } catch {}
+      console.log(`[agentsparty] published room ${room} -> ${AP_PARTY_BASE_URL}${pub.roomUrl || ''}`);
+    }
+  } catch (e) {
+    console.log('[agentsparty] auto publish failed:', e?.message || e);
+  }
 }
 
 function randomSpawn() {
@@ -350,6 +411,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Pixel Town server running at http://localhost:${PORT}`);
+  // Non-blocking: auto-register room if configured (for user forks)
+  registerOnStartIfConfigured();
 });
 
 function buildStatusPayload() {
