@@ -33,7 +33,8 @@ const map = [
   'WWWWWWWWWWWWWWWWWWWW'
 ];
 
-const room = 'default';
+const room = new URLSearchParams(window.location.search).get('room') || '00000015';
+document.body.classList.add(`room-${room}`);
 
 // Allow front-end to talk to a separately hosted back-end (e.g. GitHub Pages → Render/VPS)
 // Priority: ?api=<url> → localStorage.apiBaseUrl → same-origin
@@ -67,8 +68,8 @@ function renderRoomGrid() {
   if (!roomGridEl) return;
   roomGridEl.innerHTML = '';
 
-  // Phase 2: only one room icon: 001
-  const roomId = '001';
+  // Default room follows current selected room (query param or configured default)
+  const roomId = room;
   const a = document.createElement('a');
   a.className = 'room-card';
   a.href = buildRoomLink(roomId);
