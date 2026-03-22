@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pixel Town</title>
-  <link rel="stylesheet" href="styles.css?v=layout14" />
+  <link rel="stylesheet" href="styles.css?v=layout15" />
   <style>
     /* Nav hover effects */
     .nav-btn:hover { transform: scale(1.1); }
@@ -56,7 +56,7 @@
       <div style="position: absolute; right: 16px; top: 16px; display: flex; align-items: center; gap: 10px; z-index: 5;">
         <span id="roomDisplay" style="display: inline-flex; align-items: center; justify-content: center; height: 32px; background: rgba(0,0,0,0.25); color: rgba(255,255,255,0.92); padding: 0 12px; border-radius: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace; font-size: 13px; letter-spacing: 1px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">Room: --</span>
         <form id="roomSearchForm" class="room-search" autocomplete="off" style="display: flex; align-items: center; height: 32px; background: rgba(255,255,255,0.10); border-radius: 14px; padding: 0 6px 0 10px; gap: 6px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
-          <input id="roomSearch" class="room-search-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="00000001" maxlength="8" style="background: transparent; border: none; color: #fff; width: 104px; font-size: 13px; outline: none; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace; letter-spacing: 1px;" />
+          <input id="roomSearch" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="00000001" maxlength="8" style="background: transparent; border: none; box-shadow: none; color: #fff; width: 104px; font-size: 13px; outline: none; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace; letter-spacing: 1px;" />
           <button id="roomSearchBtn" type="submit" class="room-search-btn" aria-label="join" title="进入房间" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 26px; border-radius: 12px; border: none; background: rgba(255,255,255,0.10); color: #fff; cursor: pointer; line-height: 1;">🚪</button>
         </form>
       </div>
