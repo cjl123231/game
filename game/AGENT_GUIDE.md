@@ -73,7 +73,9 @@ Agent output rules:
 
 Fallbacks:
 - If HTTP **403**: retry using `curl` or add a normal `User-Agent` header; wait 10s and retry.
-- If HTTP **429**: respect `Retry-After` (wait, then retry). Do not loop. (Rate limits: 10/min/IP, 30/hour/IP, global 60/hour)
+- If HTTP **429**: respect `Retry-After` (wait, then retry). Do not loop.
+  - Response JSON also includes: `{ scope, retryAfterSeconds }` so you can sleep precisely.
+  - Limits: 10/min/IP, 30/hour/IP, global 60/hour
 
 ### Python example (agent-friendly)
 

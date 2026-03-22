@@ -105,6 +105,16 @@ function rateLimit(key, limit, windowMs) {
   return { ok: true, remaining: Math.max(0, limit - b.count) };
 }
 
+function sendRateLimited(res, { scope, retryAfterMs, error = 'rate_limited' }) {
+  const retryAfterSeconds = Math.max(1, Math.ceil(Number(retryAfterMs || 0) / 1000));
+  res.writeHead(429, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Retry-After': String(retryAfterSeconds),
+  });
+  res.end(JSON.stringify({ ok: false, error, scope, retryAfterSeconds }));
+}
+
 function requirePow(req, body) {
   const ip = clientIp(req);
   const pow = body?.pow || body?.PoW || null;
@@ -433,12 +443,8 @@ const server = http.createServer(async (req, res) => {
       const ip = clientIp(req);
       const rl = rateLimit(`pow:challenge:${ip}`, 10, 60_000); // 10/min/ip
       if (!rl.ok) {
-        res.writeHead(429, {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'Retry-After': String(Math.ceil(rl.retryAfterMs / 1000)),
-        });
-        return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+        sendRateLimited(res, { scope: 'pow_challenge_per_min', retryAfterMs: rl.retryAfterMs });
+        return;
       }
       const c = newPowChallenge(req);
       return json(res, 200, { ok: true, ...c });
@@ -587,8 +593,8 @@ const server = http.createServer(async (req, res) => {
       if (!hasPow) {
         const rl0 = rateLimit(`reg:challenge:${ip}`, 10, 60_000); // 10/min/ip
         if (!rl0.ok) {
-          res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl0.retryAfterMs / 1000)) });
-          return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+          sendRateLimited(res, { scope: 'reg_challenge_per_min', retryAfterMs: rl0.retryAfterMs });
+          return;
         }
         const c = newPowChallenge(req);
         return json(res, 200, { ok: false, needPow: true, ...c });
@@ -598,18 +604,18 @@ const server = http.createServer(async (req, res) => {
       // 10/min/ip, 30/hour/ip, global 60/hour
       const rl1 = rateLimit(`reg:ip:m:${ip}`, 10, 60_000);
       if (!rl1.ok) {
-        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl1.retryAfterMs / 1000)) });
-        return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+        sendRateLimited(res, { scope: 'reg_ip_per_min', retryAfterMs: rl1.retryAfterMs });
+        return;
       }
       const rl2 = rateLimit(`reg:ip:h:${ip}`, 30, 60 * 60_000);
       if (!rl2.ok) {
-        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl2.retryAfterMs / 1000)) });
-        return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+        sendRateLimited(res, { scope: 'reg_ip_per_hour', retryAfterMs: rl2.retryAfterMs });
+        return;
       }
       const rl3 = rateLimit(`reg:global:h`, 60, 60 * 60_000);
       if (!rl3.ok) {
-        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl3.retryAfterMs / 1000)) });
-        return res.end(JSON.stringify({ ok: false, error: 'busy_try_later' }));
+        sendRateLimited(res, { scope: 'reg_global_per_hour', retryAfterMs: rl3.retryAfterMs, error: 'busy_try_later' });
+        return;
       }
 
       const powOk = requirePow(req, body);
