@@ -14,7 +14,7 @@
 Agent:
   1. 检查本地配置 (~/.ap_party_config)
      ├─ 存在 → 读取房间号/密钥
-     └─ 不存在 → 询问邀请码 → 调用官网 API 领取
+     └─ 不存在 → 调用 PoW 注册接口 `/api/register` 获取 publisherId/publishKey/room
 
   2. 启动本地服务器 (node server.js)
      ├─ 设置环境变量自动发布
@@ -43,8 +43,9 @@ async function startRoom() {
   // 1. 读取或创建配置
   let config = await readConfig(CONFIG_FILE);
   if (!config) {
-    const inviteCode = await askUser("请输入邀请码 (AP-XXXX-XXXX):");
-    config = await claimInvite(inviteCode);
+    // No invite code flow: use PoW-guarded register to get credentials.
+    // See AGENT_GUIDE.md for the Python implementation of PoW solve.
+    config = await powRegisterAndGetCredentials();
     await saveConfig(CONFIG_FILE, config);
   }
   

@@ -101,11 +101,6 @@ Used when this backend should register/publish rooms to the central site:
 - `POST /api/rooms/allocate`
 - `POST /api/rooms/publish`
 
-### Invites
-
-- `POST /api/invites/create`
-- `POST /api/invites/claim`
-
 ### In-room multiplayer (lightweight)
 
 - `GET /r/<room>`

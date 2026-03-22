@@ -25,7 +25,6 @@ Agent 自动完成：
 ### 配置管理
 - `配置房间` / `setup room` - 交互式配置
 - `查看配置` / `show config` - 显示当前配置
-- `更换邀请码` / `change invite` - 重新领取密钥
 
 ### 发布管理
 - `发布房间` / `publish room` - 手动发布到官网
@@ -40,7 +39,7 @@ Agent 自动完成：
 Agent:
 1. 检查 ~/.ap_party_config 是否存在
    - 存在: 读取配置
-   - 不存在: 询问邀请码 → 调用 /api/invites/claim
+   - 不存在: 走 PoW 注册 `/api/register` 获取 publisherId/publishKey/room
 
 2. 检查服务器是否运行
    - 运行中: 返回现有链接
