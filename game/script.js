@@ -17,18 +17,18 @@ const tileSize = 32;
 const mapCols = 20;
 const mapRows = 15;
 
-// Forest-town map (Kenney Tiny Town-inspired vibe, but still drawn procedurally)
-// Legend: W=rock border, G=grass, T=tree, P=path, H=house, F=water/fountain, R=road
+// Forest map (Kenney Tiny Town tiles)
+// Legend: W=stone border, G=grass, T=tree, P=path/sand, F=water/fountain, R=road/stone
 const map = [
   'WWWWWWWWWWWWWWWWWWWW',
   'WGGGGGTTTGGGGGGTTTGW',
   'WGGGGTTTTGGGGGTTTTGW',
   'WGGTTPPPPPPPPPPTTGGW',
-  'WGGTTPHHPPPPHHPTTGGW',
+  'WGGTTPPPPPPPPPPTTGGW',
   'WGGGPPPPPRRRPPPPGGGW',
   'WGGGPPPPPRFRPPPPGGGW',
   'WGGGPPPPPRRRPPPPGGGW',
-  'WGGGTTPHHPPPPHHPTTGGW',
+  'WGGGTTPPPPPPPPPPTTGGW',
   'WGGGTTPPPPPPPPPPTTGGW',
   'WGGGGTTTTGGGGGTTTTGW',
   'WGGGGGTTTGGGGGGTTTGW',
