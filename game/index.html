@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pixel Town</title>
-  <link rel="stylesheet" href="styles.css?v=layout18" />
+  <link rel="stylesheet" href="styles.css?v=layout19" />
   <style>
     /* Nav hover effects */
     .nav-btn:hover { transform: scale(1.1); }
@@ -25,11 +25,13 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner" style="display: flex; align-items: center; justify-content: space-between; padding: 0 16px;">
-      <!-- Left: (empty) -->
-      <div></div>
+      <!-- Left: Add (aligned to edge) -->
+      <div style="display:flex; align-items:center; justify-content:flex-start;">
+        <a class="nav-btn" href="/setup.html" title="创建房间" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: linear-gradient(135deg, #e94560, #ff6b6b); border-radius: 50%; color: #fff; text-decoration: none; font-size: 20px; transition: transform 0.2s;">+</a>
+      </div>
 
-      <!-- Center: Add -->
-      <a class="nav-btn" href="/setup.html" title="创建房间" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: linear-gradient(135deg, #e94560, #ff6b6b); border-radius: 50%; color: #fff; text-decoration: none; font-size: 20px; transition: transform 0.2s;">+</a>
+      <!-- Center: (empty) -->
+      <div></div>
 
       <!-- Right: Nav Icons -->
       <nav class="topnav" style="display: flex; align-items: center; gap: 4px;">
