@@ -6,3 +6,4 @@ autosync.log
 .autosync.pid
 .healthcheck.pid
 healthcheck.log
+.latest_registration.json
