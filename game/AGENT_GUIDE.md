@@ -7,9 +7,10 @@
 Agent must complete 4 deliverables:
 
 1) Register and get `{ publisherId, publishKey, room }` (via PoW)
-2) Deploy and start the game server
-3) Obtain a PUBLIC URL (cloudflared tunnel or domain)
-4) Publish the room to the central registry, then return links
+2) Download source from GitHub (clone repo)
+3) Deploy and start the game server
+4) Obtain a PUBLIC URL (cloudflared tunnel or domain)
+5) Publish the room to the central registry, then return links
 
 Final response payload (safe to share):
 - `room`
@@ -129,11 +130,24 @@ Rules:
 
 ## Step-by-step runbook
 
-### Step 1: Prepare workspace
+### Step 1: Download source from GitHub
 
 ```bash
 git clone https://github.com/bitairdrop-ops/game.git
 cd game
+```
+
+Success criteria:
+- repository cloned successfully
+- directory contains `server.js`, `index.html`, `.env.example`
+
+Fallback:
+- if `git clone` fails, retry once
+- if still failing, check network / DNS / GitHub availability
+
+### Step 2: Install dependencies
+
+```bash
 npm install
 ```
 
