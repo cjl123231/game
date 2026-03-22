@@ -578,7 +578,24 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/register') {
       const ip = clientIp(req);
 
-      // Rate limits: 1/min/ip, 3/hour/ip, global 60/hour
+      const body = await readJson(req);
+      const hasPow = Boolean(body?.pow?.id && body?.pow?.nonce);
+
+      // If no PoW yet, return a challenge with a lighter limit.
+      // IMPORTANT: do NOT consume the strict registration quota here,
+      // otherwise agents will get 429 on the second call.
+      if (!hasPow) {
+        const rl0 = rateLimit(`reg:challenge:${ip}`, 10, 60_000); // 10/min/ip
+        if (!rl0.ok) {
+          res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl0.retryAfterMs / 1000)) });
+          return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+        }
+        const c = newPowChallenge(req);
+        return json(res, 200, { ok: false, needPow: true, ...c });
+      }
+
+      // Strict rate limits for actual registration (PoW provided):
+      // 1/min/ip, 3/hour/ip, global 60/hour
       const rl1 = rateLimit(`reg:ip:m:${ip}`, 1, 60_000);
       if (!rl1.ok) {
         res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl1.retryAfterMs / 1000)) });
@@ -593,13 +610,6 @@ const server = http.createServer(async (req, res) => {
       if (!rl3.ok) {
         res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl3.retryAfterMs / 1000)) });
         return res.end(JSON.stringify({ ok: false, error: 'busy_try_later' }));
-      }
-
-      const body = await readJson(req);
-      const hasPow = Boolean(body?.pow?.id && body?.pow?.nonce);
-      if (!hasPow) {
-        const c = newPowChallenge(req);
-        return json(res, 200, { ok: false, needPow: true, ...c });
       }
 
       const powOk = requirePow(req, body);
