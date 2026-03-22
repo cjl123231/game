@@ -571,8 +571,10 @@ const server = http.createServer(async (req, res) => {
 
     // Public registration endpoint (no invite code) guarded by PoW + limits.
     // Returns publisherId/publishKey/room so an agent can execute AGENT_GUIDE.
+    // Optimization: if client omits PoW, respond with a challenge so agents only need one endpoint.
     if (req.method === 'POST' && url.pathname === '/api/register') {
       const ip = clientIp(req);
+
       // Rate limits: 1/min/ip, 3/hour/ip, global 60/hour
       const rl1 = rateLimit(`reg:ip:m:${ip}`, 1, 60_000);
       if (!rl1.ok) {
@@ -591,6 +593,12 @@ const server = http.createServer(async (req, res) => {
       }
 
       const body = await readJson(req);
+      const hasPow = Boolean(body?.pow?.id && body?.pow?.nonce);
+      if (!hasPow) {
+        const c = newPowChallenge(req);
+        return json(res, 200, { ok: false, needPow: true, ...c });
+      }
+
       const powOk = requirePow(req, body);
       if (!powOk.ok) return json(res, 403, { ok: false, error: powOk.error });
 
@@ -609,6 +617,12 @@ const server = http.createServer(async (req, res) => {
 
       // Auto-publish to current host
       const baseUrl = inferPublicBaseUrl(req);
+      const publicBase = (AP_PARTY_BASE_URL || baseUrl).replace(/\/$/, '');
+      const links = {
+        local: `${baseUrl}/`,
+        public: `${publicBase}/r/${alloc.room}`,
+      };
+
       roomsRegistry.rooms[alloc.room] = {
         room: alloc.room,
         frontUrl: `${baseUrl}/`,
@@ -622,15 +636,24 @@ const server = http.createServer(async (req, res) => {
       saveInvitesRegistry();
       saveRoomsRegistry();
 
+      const env = [
+        `PORT=${PORT}`,
+        `AP_PARTY_BASE_URL=${publicBase}`,
+        `AP_PARTY_REGISTER_ON_START=1`,
+        `AP_PARTY_PUBLISHER_ID=${publisherId}`,
+        `AP_PARTY_PUBLISH_KEY=${publishKey}`,
+        `AP_PARTY_ROOM=${alloc.room}`,
+        `AP_PARTY_FRONT_URL=${baseUrl}/`,
+        `AP_PARTY_PUBLIC_API_URL=${baseUrl}`,
+      ].join('\n') + '\n';
+
       return json(res, 200, {
         ok: true,
         room: alloc.room,
         publisherId,
         publishKey,
-        links: {
-          local: `${baseUrl}/`,
-          public: `${AP_PARTY_BASE_URL || baseUrl}/r/${alloc.room}`,
-        }
+        links,
+        env,
       });
     }
     
