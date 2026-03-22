@@ -1,17 +1,17 @@
 ﻿:root {
   /* Purple theme */
-  --bg: #24003f;
-  --panel: #12062a;
-  --line: #4c2a72;
+  --bg: #fff8d6;
+  --panel: #0f2544;
+  --line: #f0b90b;
   --text: #f9fafb;
-  --accent: #fbbf24;
+  --accent: #ffd23f;
 }
 
 * { box-sizing: border-box; }
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(180deg, #5b21b6 0%, #24003f 65%, #1b0030 100%);
+  background: linear-gradient(180deg, #fff8d6 0%, #ffe07a 55%, #ffd23f 100%);
   color: var(--text);
   font-family: "Courier New", monospace;
   display: grid;
@@ -20,7 +20,7 @@ body {
 }
 
 body.room-00000015 {
-  background: #ffd84d;
+  background: linear-gradient(180deg, #fff4b8 0%, #ffd84d 60%, #f7b500 100%);
 }
 
 .topbar {
@@ -30,7 +30,7 @@ body.room-00000015 {
   right: 0;
   height: 54px;
   z-index: 20;
-  background: rgba(17, 24, 39, 0.96);
+  background: rgba(8, 26, 49, 0.96);
   border-bottom: 3px solid var(--line);
   box-shadow: 0 0 0 3px #000;
 }
@@ -58,7 +58,7 @@ body.room-00000015 {
 }
 
 .nav-link {
-  color: #cbd5e1;
+  color: #e2e8f0;
   text-decoration: none;
   border: 2px solid transparent;
   padding: 6px 10px;
@@ -66,7 +66,7 @@ body.room-00000015 {
 
 .nav-link:hover {
   border-color: var(--line);
-  background: rgba(11, 18, 32, 0.6);
+  background: rgba(255, 210, 63, 0.2);
 }
 
 .shell {
@@ -109,7 +109,7 @@ body.room-00000015 {
 .dpad-btn.right { right: 0; top: 52px; }
 
 .game-panel, .side-panel, .agent-panel {
-  background: rgba(17, 24, 39, 0.96);
+  background: rgba(8, 26, 49, 0.96);
   border: 3px solid var(--line);
   box-shadow: 0 0 0 3px #000, 0 18px 50px rgba(0,0,0,0.35);
 }
@@ -130,7 +130,7 @@ body.room-00000015 {
   padding: 10px;
   text-decoration: none;
   border: 2px solid var(--line);
-  background: #0b1220;
+  background: #0a1d37;
 }
 
 .room-name {
@@ -164,7 +164,7 @@ h1 {
 
 .section-title {
   margin-bottom: 8px;
-  color: #fcd34d;
+  color: #ffe082;
   font-weight: bold;
 }
 
@@ -178,8 +178,8 @@ h1 {
   margin-top: 14px;
   padding: 10px 12px;
   border: 2px solid var(--line);
-  background: #111827;
-  color: #fcd34d;
+  background: #0c213f;
+  color: #ffe082;
 }
 
 .dialogue {
@@ -187,7 +187,7 @@ h1 {
   min-height: 120px;
   padding: 14px;
   border: 2px solid var(--line);
-  background: #0b1220;
+  background: #0a1d37;
   line-height: 1.6;
   white-space: pre-line;
 }
@@ -214,7 +214,7 @@ h1 {
 
 .status-label {
   font-size: 13px;
-  color: #cbd5e1;
+  color: #e2e8f0;
 }
 
 .switch-wrap {
@@ -225,7 +225,7 @@ h1 {
 
 .switch-side {
   font-size: 12px;
-  color: #cbd5e1;
+  color: #e2e8f0;
   user-select: none;
 }
 
@@ -249,7 +249,7 @@ h1 {
   left: 0;
   right: 0;
   bottom: 0;
-  background: #0b1220;
+  background: #0a1d37;
   border: 2px solid var(--line);
   transition: 0.15s;
   border-radius: 999px;
@@ -262,14 +262,14 @@ h1 {
   width: 20px;
   left: 3px;
   bottom: 2px;
-  background: #fbbf24;
+  background: #ffd23f;
   transition: 0.15s;
   border-radius: 999px;
   box-shadow: 0 0 0 2px #000;
 }
 
 .switch input:checked + .slider {
-  background: #111827;
+  background: #0c213f;
 }
 
 .switch input:checked + .slider:before {
@@ -278,14 +278,14 @@ h1 {
 
 .status-indicator {
   font-size: 12px;
-  color: #cbd5e1;
+  color: #e2e8f0;
   min-width: 56px;
   text-align: right;
 }
 
 .chat-form input {
   flex: 1;
-  background: #0b1220;
+  background: #0a1d37;
   color: #fff;
   border: 2px solid var(--line);
   padding: 12px;
@@ -293,8 +293,8 @@ h1 {
 }
 
 .chat-form button {
-  background: #fbbf24;
-  color: #111827;
+  background: #ffd23f;
+  color: #0f2544;
   border: 2px solid #000;
   padding: 12px 14px;
   font: inherit;
@@ -308,7 +308,7 @@ h1 {
   max-height: 320px;
   overflow: auto;
   border: 2px solid var(--line);
-  background: #0b1220;
+  background: #0a1d37;
   padding: 12px;
 }
 
@@ -400,3 +400,5 @@ body.layout-desktop .agent-panel { padding: 16px; }
 body.layout-desktop .side-panel { padding: 20px; }
 body.layout-desktop .chat-log { max-height: 320px; }
 body.layout-desktop .mobile-dpad { display: none; }
+
+
