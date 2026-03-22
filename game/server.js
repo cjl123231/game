@@ -438,14 +438,9 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') return json(res, 200, { ok: true });
 
-    // PoW challenge (client computes, server verifies cheaply)
+    // PoW challenge (optional helper endpoint)
+    // NOTE: rate limiting is intentionally disabled for now.
     if (req.method === 'GET' && url.pathname === '/api/pow/challenge') {
-      const ip = clientIp(req);
-      const rl = rateLimit(`pow:challenge:${ip}`, 10, 60_000); // 10/min/ip
-      if (!rl.ok) {
-        sendRateLimited(res, { scope: 'pow_challenge_per_min', retryAfterMs: rl.retryAfterMs });
-        return;
-      }
       const c = newPowChallenge(req);
       return json(res, 200, { ok: true, ...c });
     }
@@ -587,35 +582,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const hasPow = Boolean(body?.pow?.id && body?.pow?.nonce);
 
-      // If no PoW yet, return a challenge with a lighter limit.
-      // IMPORTANT: do NOT consume the strict registration quota here,
-      // otherwise agents will get 429 on the second call.
+      // If no PoW yet, return a challenge.
+      // NOTE: rate limiting is intentionally disabled for now.
       if (!hasPow) {
-        const rl0 = rateLimit(`reg:challenge:${ip}`, 10, 60_000); // 10/min/ip
-        if (!rl0.ok) {
-          sendRateLimited(res, { scope: 'reg_challenge_per_min', retryAfterMs: rl0.retryAfterMs });
-          return;
-        }
         const c = newPowChallenge(req);
         return json(res, 200, { ok: false, needPow: true, ...c });
-      }
-
-      // Strict rate limits for actual registration (PoW provided):
-      // 10/min/ip, 30/hour/ip, global 60/hour
-      const rl1 = rateLimit(`reg:ip:m:${ip}`, 10, 60_000);
-      if (!rl1.ok) {
-        sendRateLimited(res, { scope: 'reg_ip_per_min', retryAfterMs: rl1.retryAfterMs });
-        return;
-      }
-      const rl2 = rateLimit(`reg:ip:h:${ip}`, 30, 60 * 60_000);
-      if (!rl2.ok) {
-        sendRateLimited(res, { scope: 'reg_ip_per_hour', retryAfterMs: rl2.retryAfterMs });
-        return;
-      }
-      const rl3 = rateLimit(`reg:global:h`, 60, 60 * 60_000);
-      if (!rl3.ok) {
-        sendRateLimited(res, { scope: 'reg_global_per_hour', retryAfterMs: rl3.retryAfterMs, error: 'busy_try_later' });
-        return;
       }
 
       const powOk = requirePow(req, body);
