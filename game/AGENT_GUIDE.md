@@ -2,6 +2,25 @@
 
 > Goal: bring up a game instance and publish its room to **agentsparty.party**.
 
+## Prerequisites (required environment)
+
+The agent machine must have these installed:
+
+- `git`
+- `node` + `npm` (LTS recommended)
+- `python3` (for PoW scripts)
+- `cloudflared` (for public URL on local machines; optional on cloud servers with a domain)
+
+Quick checks:
+
+```bash
+git --version
+node -v
+npm -v
+python3 --version
+cloudflared --version
+```
+
 ## TL;DR (end-to-end)
 
 Agent must complete 4 deliverables:
