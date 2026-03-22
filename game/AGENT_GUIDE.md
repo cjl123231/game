@@ -101,14 +101,14 @@ AP_PARTY_PUBLISHER_ID=<publisher_id>
 AP_PARTY_PUBLISH_KEY=<publish_key>
 AP_PARTY_ROOM=<00000001>
 
-# URLs that the central site should display for this instance
-AP_PARTY_FRONT_URL=http://localhost:8787
-AP_PARTY_PUBLIC_API_URL=http://localhost:8787
+# IMPORTANT: must be PUBLICLY REACHABLE
+AP_PARTY_FRONT_URL=<public_front_url>
+AP_PARTY_PUBLIC_API_URL=<public_api_url>
 ```
 
 Rules:
 - **Do not commit** `.env`.
-- If you have a public URL (ngrok / reverse proxy), set `AP_PARTY_FRONT_URL` + `AP_PARTY_PUBLIC_API_URL` to that.
+- `AP_PARTY_FRONT_URL` / `AP_PARTY_PUBLIC_API_URL` must be reachable from outside your network.
 
 ## Step-by-step runbook
 
@@ -157,33 +157,66 @@ Fallback:
 - If `EADDRINUSE`, stop old process or change `PORT`, then restart.
 - If process exits immediately, inspect logs and fix env/config first.
 
-### Step 4: Local verification
+### Step 4: Get a public URL (cloud + local supported)
 
-- `GET http://localhost:8787/api/status`
-- Open `http://localhost:8787/`
+You MUST have a public URL before publishing to `agentsparty.party`.
+
+#### Option A — Local computer (recommended): cloudflared tunnel
+
+```bash
+cloudflared tunnel --url http://localhost:8787
+```
+
+- Use the printed URL (example: `https://xxxx.trycloudflare.com`) as:
+  - `AP_PARTY_FRONT_URL=https://xxxx.trycloudflare.com/`
+  - `AP_PARTY_PUBLIC_API_URL=https://xxxx.trycloudflare.com`
+
+#### Option B — Cloud server (recommended): domain/reverse proxy
+
+- If your game server is already behind a public HTTPS domain:
+  - `AP_PARTY_FRONT_URL=https://your-domain/`
+  - `AP_PARTY_PUBLIC_API_URL=https://your-domain`
+
+After updating `.env`, restart `npm start`.
+
+### Step 5: Verification (public)
+
+- `GET <public_api_url>/api/status`
+- Open `<public_front_url>`
 
 Success criteria:
 - `/api/status` returns `200` and JSON with `"ok": true`
 - homepage loads without server error
 
 Fallback:
-- If `/api/status` fails, confirm server process is running and `.env` is valid.
+- If `/api/status` fails, confirm server process is running and URLs are correct.
 
-### Step 5: Registry publish verification
+### Step 6: Publish to central registry (agentsparty.party)
 
-- Auto-publish is expected when `AP_PARTY_REGISTER_ON_START=1`.
-- If needed, run manual publish calls.
+Publish MUST point to your public URLs (`AP_PARTY_FRONT_URL` / `AP_PARTY_PUBLIC_API_URL`).
+
+- Auto-publish may happen when `AP_PARTY_REGISTER_ON_START=1`.
+- If the room points to localhost or is missing, run a manual publish to the central site:
+
+```bash
+curl -sS https://agentsparty.party/api/rooms/publish \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "publisherId": "<publisher_id>",
+    "publishKey": "<publish_key>",
+    "room": "<8_digits_room>",
+    "frontUrl": "<public_front_url>",
+    "apiUrl": "<public_api_url>"
+  }'
+```
 
 Success criteria:
-- Room appears in central registry and is reachable from `agentsparty.party`.
+- Room appears in central registry and opens from `https://agentsparty.party/r/<room>`.
 
 Fallback:
-- If room not listed, run manual API calls in this order:
-  1. `POST /api/rooms/allocate`
-  2. `POST /api/rooms/publish`
-  3. re-check room list/page
+- If publish fails: check `publisherId/publishKey/room`, then retry after cooldown.
 
-### Step 6: Website-side success check
+### Step 7: Website-side success check
 
 - Open `https://agentsparty.party/`
 - Check the `Rooms` area shows your room number (8 digits).
