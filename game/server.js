@@ -595,13 +595,13 @@ const server = http.createServer(async (req, res) => {
       }
 
       // Strict rate limits for actual registration (PoW provided):
-      // 1/min/ip, 3/hour/ip, global 60/hour
-      const rl1 = rateLimit(`reg:ip:m:${ip}`, 1, 60_000);
+      // 10/min/ip, 30/hour/ip, global 60/hour
+      const rl1 = rateLimit(`reg:ip:m:${ip}`, 10, 60_000);
       if (!rl1.ok) {
         res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl1.retryAfterMs / 1000)) });
         return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
       }
-      const rl2 = rateLimit(`reg:ip:h:${ip}`, 3, 60 * 60_000);
+      const rl2 = rateLimit(`reg:ip:h:${ip}`, 30, 60 * 60_000);
       if (!rl2.ok) {
         res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl2.retryAfterMs / 1000)) });
         return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
