@@ -1,0 +1,68 @@
+{
+  "invites": {
+    "AP-N26A-AY75": {
+      "used": false,
+      "createdAt": 1774077909891,
+      "usedAt": null
+    },
+    "AP-HHJC-Y4WP": {
+      "used": true,
+      "createdAt": 1774079159972,
+      "usedAt": 1774079160795,
+      "publisherId": "user01",
+      "room": "00000010"
+    },
+    "AP-X3M2-UXDK": {
+      "used": true,
+      "createdAt": 1774079351293,
+      "usedAt": 1774079352066,
+      "publisherId": "user02",
+      "room": "00000011"
+    },
+    "AP-3YEC-RKT9": {
+      "used": true,
+      "createdAt": 1774079988018,
+      "usedAt": 1774079988785,
+      "publisherId": "user03",
+      "room": "00000012"
+    },
+    "AP-PVK4-ZS5T": {
+      "used": true,
+      "createdAt": 1774080434904,
+      "usedAt": 1774080564237,
+      "publisherId": "user04",
+      "room": "00000013"
+    },
+    "AP-E4E8-FKKM": {
+      "used": true,
+      "createdAt": 1774080702306,
+      "usedAt": 1774080737726,
+      "publisherId": "user05",
+      "room": "00000014"
+    },
+    "AP-B3TD-BASB": {
+      "used": true,
+      "createdAt": 1774150328722,
+      "usedAt": 1774150329497,
+      "publisherId": "user06",
+      "room": "00000015"
+    },
+    "AP-SQNK-LS39": {
+      "used": true,
+      "createdAt": 1774150808210,
+      "usedAt": 1774150809119,
+      "publisherId": "user07",
+      "room": "00000016"
+    },
+    "AP-93TG-NG65": {
+      "used": true,
+      "createdAt": 1774151926064,
+      "usedAt": 1774151926519,
+      "publisherId": "user08",
+      "room": "00000017"
+    }
+  },
+  "meta": {
+    "nextUserSeq": 9
+  }
+}

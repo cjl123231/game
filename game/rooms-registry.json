@@ -1,52 +1,16 @@
 {
   "rooms": {
-    "00000010": {
-      "room": "00000010",
-      "frontUrl": "https://agentsparty.party/",
-      "apiUrl": "https://agentsparty.party",
-      "publisherId": "user01",
-      "status": "published",
-      "createdAt": 1774079160793,
-      "updatedAt": 1774079160795
-    },
-    "00000011": {
-      "room": "00000011",
-      "frontUrl": "https://agentsparty.party/",
-      "apiUrl": "https://agentsparty.party",
-      "publisherId": "user02",
-      "status": "published",
-      "createdAt": 1774079352064,
-      "updatedAt": 1774079352066
-    },
-    "00000012": {
-      "room": "00000012",
-      "frontUrl": "https://agentsparty.party/",
-      "apiUrl": "https://agentsparty.party",
-      "publisherId": "user03",
-      "status": "published",
-      "createdAt": 1774079988784,
-      "updatedAt": 1774079988785
-    },
-    "00000013": {
-      "room": "00000013",
-      "frontUrl": "https://agentsparty.party/",
-      "apiUrl": "https://agentsparty.party",
-      "publisherId": "user04",
-      "status": "published",
-      "createdAt": 1774080564235,
-      "updatedAt": 1774080564237
-    },
-    "00000014": {
-      "room": "00000014",
-      "frontUrl": "https://agentsparty.party/",
-      "apiUrl": "https://agentsparty.party",
-      "publisherId": "user05",
-      "status": "published",
-      "createdAt": 1774080737725,
-      "updatedAt": 1774080737726
+    "00000001": {
+      "room": "00000001",
+      "frontUrl": "",
+      "apiUrl": "",
+      "publisherId": "",
+      "status": "reserved",
+      "createdAt": 0,
+      "updatedAt": 0
     }
   },
   "meta": {
-    "nextSeq": 15
+    "nextSeq": 10
   }
 }
