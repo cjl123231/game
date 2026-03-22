@@ -10,6 +10,13 @@ const engineerStatusSection = document.getElementById('engineerStatusSection');
 const engineerStatusSwitchWrap = document.getElementById('engineerStatusSwitchWrap');
 const engineerStatusSwitch = document.getElementById('engineerStatusSwitch');
 const engineerStatusIndicator = document.getElementById('engineerStatusIndicator');
+const joinInfoCard = document.getElementById('joinInfoCard');
+
+const AGENT_JOIN_INFO = {
+  joinToken: 'c798b84327e6690453e76c2825063f648c29',
+  expiresAt: '2026-03-22T22:44:54+08:00',
+  joinUrl: 'https://agentsparty.party/join.html?joinToken=c798b84327e6690453e76c2825063f648c29',
+};
 
 const tileSize = 32;
 const mapCols = 20;
@@ -110,6 +117,65 @@ function appendChat(type, who, content) {
   div.textContent = `${who}: ${content}`;
   chatLog.appendChild(div);
   chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function formatTimeLabel(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Shanghai',
+  }).format(date);
+}
+
+async function copyText(text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    appendChat('system', 'system', `${label} copied`);
+  } catch {
+    appendChat('system', 'system', `${label} copy failed`);
+  }
+}
+
+function renderJoinInfo() {
+  if (!joinInfoCard) return;
+
+  const { joinToken, expiresAt, joinUrl } = AGENT_JOIN_INFO;
+  if (!joinToken || !joinUrl) {
+    joinInfoCard.textContent = 'No join token configured.';
+    return;
+  }
+
+  const expiresMs = Date.parse(expiresAt);
+  const expired = Number.isFinite(expiresMs) ? Date.now() > expiresMs : false;
+  const joinPayload = JSON.stringify({ joinToken }, null, 2);
+
+  joinInfoCard.innerHTML = `
+    <div class="join-meta">
+      <div>Expires: ${formatTimeLabel(expiresAt)}</div>
+      <span class="join-status ${expired ? 'expired' : 'live'}">${expired ? 'expired' : 'active'}</span>
+    </div>
+    <a class="join-link" href="${joinUrl}" target="_blank" rel="noreferrer">${joinUrl}</a>
+    <div class="join-copy-row">
+      <button class="join-button" type="button" data-copy="url">Copy URL</button>
+      <button class="join-button" type="button" data-copy="token">Copy Token</button>
+      <button class="join-button" type="button" data-copy="payload">Copy POST Body</button>
+    </div>
+    <pre class="join-code">POST /api/room/join-as-agent
+Content-Type: application/json
+
+${joinPayload}</pre>
+  `;
+
+  joinInfoCard.querySelector('[data-copy="url"]')?.addEventListener('click', () => copyText(joinUrl, 'join URL'));
+  joinInfoCard.querySelector('[data-copy="token"]')?.addEventListener('click', () => copyText(joinToken, 'join token'));
+  joinInfoCard.querySelector('[data-copy="payload"]')?.addEventListener('click', () => copyText(joinPayload, 'join payload'));
 }
 
 function isBlockedRect(px, py, size) {
@@ -476,6 +542,7 @@ activeNpcLabel.textContent = '当前未锁定角色';
 dialogue.textContent = '靠近工程师开始对话。';
 
 renderRoomGrid();
+renderJoinInfo();
 
 joinRoom().then(() => {
   pollPlayers();

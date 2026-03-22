@@ -204,6 +204,78 @@ h1 {
   color: #9ca3af;
 }
 
+.join-card {
+  border: 2px solid var(--line);
+  background: #0a1d37;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.join-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.join-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid #000;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.join-status.live {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.join-status.expired {
+  background: #ef4444;
+  color: #fff7ed;
+}
+
+.join-link {
+  color: #fde68a;
+  word-break: break-all;
+}
+
+.join-copy-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.join-button {
+  background: #ffd23f;
+  color: #0f2544;
+  border: 2px solid #000;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.join-code {
+  margin: 0;
+  overflow: auto;
+  border: 2px solid rgba(255, 210, 63, 0.3);
+  background: rgba(255,255,255,0.04);
+  padding: 10px;
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .status-row {
   display: flex;
   align-items: center;
@@ -386,6 +458,7 @@ body.layout-mobile .side-panel { order: 3; padding: 14px; }
 body.layout-mobile .chat-log { max-height: 240px; }
 body.layout-mobile .agent-list { max-height: 220px; }
 body.layout-mobile .mobile-dpad { display: block; }
+body.layout-mobile .join-meta { flex-direction: column; align-items: flex-start; }
 
 body.layout-desktop { place-items: center; }
 body.layout-desktop .shell {
