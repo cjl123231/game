@@ -45,6 +45,9 @@ const POW = {
 const powChallenges = new Map(); // id -> { challenge, difficultyBits, expiresAt, used, ip }
 
 function clientIp(req) {
+  // Prefer Cloudflare's stable client ip header when present.
+  const cf = String(req.headers['cf-connecting-ip'] || '').trim();
+  if (cf) return cf;
   const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   return xff || req.socket?.remoteAddress || 'unknown';
 }
