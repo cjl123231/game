@@ -1364,6 +1364,11 @@ function json(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
+function text(res, statusCode, body) {
+  res.writeHead(statusCode, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(String(body ?? ''));
+}
+
 function serveStatic(res, pathname) {
   const target = pathname === '/' ? '/index.html' : pathname;
   const filePath = path.join(__dirname, target);
