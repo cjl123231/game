@@ -1,1095 +1,176 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agentsparty - 创建你的游戏房间</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agentsparty - Agent Guide</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-      min-height: 100vh;
-      color: #fff;
-      line-height: 1.6;
+    :root{
+      --bg1:#0b1020;
+      --bg2:#24003f;
+      --panel:rgba(0,0,0,0.35);
+      --line:rgba(255,255,255,0.10);
+      --text:#f8fafc;
+      --muted:rgba(248,250,252,0.70);
+      --accent:#e94560;
     }
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 40px 20px;
+    *{box-sizing:border-box;}
+    body{
+      margin:0;
+      min-height:100vh;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, rgba(233,69,96,0.15), transparent 55%),
+                  radial-gradient(900px 600px at 90% 20%, rgba(91,33,182,0.18), transparent 55%),
+                  linear-gradient(180deg, var(--bg1), var(--bg2));
+      color:var(--text);
     }
-    h1 {
-      text-align: center;
-      font-size: 2.5rem;
-      margin-bottom: 10px;
-      background: linear-gradient(90deg, #e94560, #ff6b6b);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    header{
+      position:sticky;
+      top:0;
+      z-index:10;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      background: rgba(11,16,32,0.55);
+      border-bottom:1px solid var(--line);
     }
-    .subtitle {
-      text-align: center;
-      color: #a0a0a0;
-      margin-bottom: 30px;
+    .bar{
+      width:min(980px, 94vw);
+      margin:0 auto;
+      padding:14px 0;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
     }
-    
-    /* 模式切换 */
-    .mode-switch {
-      display: flex;
-      justify-content: center;
-      gap: 15px;
-      margin-bottom: 30px;
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap:2px;
     }
-    .mode-btn {
-      padding: 12px 24px;
-      background: rgba(255,255,255,0.1);
-      border: 2px solid transparent;
-      border-radius: 25px;
-      color: #fff;
-      cursor: pointer;
-      transition: all 0.3s;
-      font-size: 14px;
+    .title h1{
+      margin:0;
+      font-size:16px;
+      letter-spacing:0.2px;
     }
-    .mode-btn:hover, .mode-btn.active {
-      background: rgba(233, 69, 96, 0.2);
-      border-color: #e94560;
+    .title .sub{
+      font-size:12px;
+      color:var(--muted);
     }
-    .mode-btn.active {
-      background: linear-gradient(90deg, #e94560, #ff6b6b);
+    .actions{
+      display:flex;
+      gap:8px;
+      align-items:center;
     }
-    
-    /* 步骤导航 */
-    .steps-nav {
-      display: flex;
-      justify-content: center;
-      gap: 15px;
-      margin-bottom: 30px;
-      flex-wrap: wrap;
+    .btn{
+      appearance:none;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,0.06);
+      color:var(--text);
+      border-radius:10px;
+      padding:10px 12px;
+      font-size:13px;
+      cursor:pointer;
     }
-    .step-nav-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 18px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 25px;
-      cursor: pointer;
-      transition: all 0.3s;
-      border: 2px solid transparent;
-      font-size: 14px;
+    .btn:hover{ border-color: rgba(233,69,96,0.45); }
+
+    main{
+      width:min(980px, 94vw);
+      margin: 18px auto 30px;
     }
-    .step-nav-item:hover, .step-nav-item.active {
-      background: rgba(233, 69, 96, 0.2);
-      border-color: #e94560;
+
+    .panel{
+      background: var(--panel);
+      border:1px solid var(--line);
+      border-radius:16px;
+      overflow:hidden;
     }
-    .step-num {
-      width: 24px;
-      height: 24px;
-      background: #e94560;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: bold;
-      font-size: 12px;
+
+    .content{
+      padding:16px;
     }
-    
-    /* 步骤内容 */
-    .step-content {
-      display: none;
-      background: rgba(255,255,255,0.05);
-      border-radius: 20px;
-      padding: 30px;
-      border: 1px solid rgba(255,255,255,0.1);
+
+    pre{
+      margin:0;
+      white-space:pre-wrap;
+      word-break:break-word;
+      font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+      font-size:13px;
+      line-height:1.55;
+      color: rgba(248,250,252,0.92);
     }
-    .step-content.active {
-      display: block;
-      animation: fadeIn 0.3s ease;
+
+    .loading, .error{
+      padding:18px 16px;
+      color:var(--muted);
+      font-size:14px;
     }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    
-    h2 {
-      color: #e94560;
-      margin-bottom: 20px;
-      font-size: 1.5rem;
-    }
-    h3 {
-      color: #ff6b6b;
-      margin: 25px 0 15px;
-      font-size: 1.1rem;
-    }
-    
-    /* 输入框样式 */
-    .input-group {
-      margin-bottom: 20px;
-    }
-    .input-group label {
-      display: block;
-      margin-bottom: 8px;
-      color: #b0b0b0;
-      font-size: 14px;
-    }
-    .input-group input, .input-group textarea {
-      width: 100%;
-      padding: 15px;
-      background: rgba(0,0,0,0.3);
-      border: 2px solid rgba(255,255,255,0.1);
-      border-radius: 10px;
-      color: #fff;
-      font-size: 14px;
-      transition: border-color 0.3s;
-      font-family: inherit;
-    }
-    .input-group input:focus, .input-group textarea:focus {
-      outline: none;
-      border-color: #e94560;
-    }
-    .input-group input::placeholder, .input-group textarea::placeholder {
-      color: #666;
-    }
-    .input-group textarea {
-      min-height: 120px;
-      resize: vertical;
-    }
-    
-    /* 按钮 */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 14px 28px;
-      background: linear-gradient(90deg, #e94560, #ff6b6b);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.2s, box-shadow 0.2s;
-    }
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 30px rgba(233, 69, 96, 0.3);
-    }
-    .btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      transform: none;
-    }
-    .btn-secondary {
-      background: rgba(255,255,255,0.1);
-      margin-left: 10px;
-    }
-    .btn-secondary:hover {
-      background: rgba(255,255,255,0.2);
-    }
-    .btn-large {
-      padding: 18px 36px;
-      font-size: 16px;
-    }
-    
-    /* 结果展示 */
-    .result-box {
-      background: rgba(0,0,0,0.3);
-      border-radius: 10px;
-      padding: 20px;
-      margin-top: 20px;
-      border-left: 4px solid #e94560;
-    }
-    .result-box h3 {
-      color: #e94560;
-      margin-bottom: 15px;
-      margin-top: 0;
-    }
-    .credential-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-    .credential-item:last-child {
-      border-bottom: none;
-    }
-    .credential-label {
-      color: #888;
-      font-size: 14px;
-    }
-    .credential-value {
-      font-family: monospace;
-      background: rgba(233, 69, 96, 0.1);
-      padding: 5px 12px;
-      border-radius: 5px;
-      font-size: 13px;
-      word-break: break-all;
-    }
-    .copy-btn {
-      background: rgba(255,255,255,0.1);
-      border: none;
-      color: #fff;
-      padding: 5px 12px;
-      border-radius: 5px;
-      cursor: pointer;
-      font-size: 12px;
-      transition: background 0.2s;
-      margin-left: 10px;
-    }
-    .copy-btn:hover {
-      background: rgba(233, 69, 96, 0.5);
-    }
-    
-    /* 代码块 */
-    .code-block {
-      background: #1a1a2e;
-      border-radius: 10px;
-      padding: 20px;
-      margin: 15px 0;
-      overflow-x: auto;
-      border: 1px solid rgba(255,255,255,0.1);
-    }
-    .code-block pre {
-      margin: 0;
-      font-family: 'Fira Code', 'Monaco', monospace;
-      font-size: 12px;
-      line-height: 1.8;
-    }
-    .code-block code {
-      color: #a8d8ea;
-    }
-    .code-comment { color: #6a8caf; }
-    .code-string { color: #7ee787; }
-    .code-keyword { color: #ff7b72; }
-    .code-function { color: #d2a8ff; }
-    
-    /* 提示框 */
-    .tip-box {
-      background: rgba(255, 193, 7, 0.1);
-      border: 1px solid rgba(255, 193, 7, 0.3);
-      border-radius: 10px;
-      padding: 15px;
-      margin: 15px 0;
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-    }
-    .tip-box-icon {
-      font-size: 20px;
-    }
-    .tip-box-content {
-      flex: 1;
-    }
-    .tip-box-title {
-      font-weight: 600;
-      color: #ffc107;
-      margin-bottom: 5px;
-    }
-    
-    /* 成功状态 */
-    .success-box {
-      background: rgba(40, 167, 69, 0.1);
-      border: 1px solid rgba(40, 167, 69, 0.3);
-      border-radius: 10px;
-      padding: 20px;
-      text-align: center;
-    }
-    .success-icon {
-      font-size: 60px;
-      margin-bottom: 15px;
-    }
-    .success-title {
-      font-size: 1.5rem;
-      color: #28a745;
-      margin-bottom: 10px;
-    }
-    
-    /* 链接卡片 */
-    .link-card {
-      display: flex;
-      align-items: center;
-      gap: 15px;
-      background: rgba(255,255,255,0.05);
-      padding: 15px;
-      border-radius: 10px;
-      margin: 10px 0;
-      text-decoration: none;
-      color: #fff;
-      transition: background 0.2s;
-      border: 1px solid transparent;
-    }
-    .link-card:hover {
-      background: rgba(255,255,255,0.1);
-      border-color: #e94560;
-    }
-    .link-card-icon {
-      font-size: 30px;
-    }
-    .link-card-content {
-      flex: 1;
-    }
-    .link-card-title {
-      font-weight: 600;
-      margin-bottom: 3px;
-    }
-    .link-card-desc {
-      font-size: 13px;
-      color: #888;
-    }
-    
-    /* 进度条 */
-    .progress-bar {
-      height: 4px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 2px;
-      margin-bottom: 30px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #e94560, #ff6b6b);
-      border-radius: 2px;
-      transition: width 0.3s ease;
-    }
-    
-    /* 部署步骤 */
-    .deploy-step {
-      display: flex;
-      align-items: center;
-      gap: 15px;
-      padding: 15px;
-      background: rgba(255,255,255,0.03);
-      border-radius: 10px;
-      margin: 10px 0;
-      border: 1px solid rgba(255,255,255,0.05);
-    }
-    .deploy-step-icon {
-      font-size: 24px;
-      width: 40px;
-      text-align: center;
-    }
-    .deploy-step-content {
-      flex: 1;
-    }
-    .deploy-step-title {
-      font-weight: 600;
-      margin-bottom: 3px;
-    }
-    .deploy-step-desc {
-      font-size: 13px;
-      color: #888;
-    }
-    .deploy-step-status {
-      font-size: 20px;
-    }
-    .deploy-step.pending { opacity: 0.5; }
-    .deploy-step.running { border-color: #e94560; }
-    .deploy-step.completed { border-color: #28a745; }
-    
-    /* 隐藏元素 */
-    .hidden { display: none !important; }
-    
-    /* 响应式 */
-    @media (max-width: 600px) {
-      h1 { font-size: 1.8rem; }
-      .step-content { padding: 20px; }
-      .steps-nav { gap: 10px; }
-      .step-nav-item { padding: 8px 12px; font-size: 13px; }
-      .mode-btn { padding: 10px 16px; font-size: 13px; }
+
+    .error{ color: rgba(248,250,252,0.85); }
+    .error strong{ color: var(--accent); }
+
+    footer{
+      width:min(980px, 94vw);
+      margin:0 auto 24px;
+      color: rgba(248,250,252,0.55);
+      font-size:12px;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>🎮 Agentsparty</h1>
-    <p class="subtitle">创建你的专属游戏房间</p>
-    
-    <!-- 模式切换 -->
-    <div class="mode-switch">
-      <button class="mode-btn active" onclick="switchMode('agent')" id="modeAgent">
-        🤖 Agent 自动部署
-      </button>
-      <button class="mode-btn" onclick="switchMode('manual')" id="modeManual">
-        🔧 手动部署
-      </button>
-    </div>
-    
-    <!-- ==================== AGENT 自动部署模式 ==================== -->
-    <div id="agentMode">
-      <!-- 进度条 -->
-      <div class="progress-bar">
-        <div class="progress-fill" id="agentProgressFill" style="width: 0%"></div>
+  <header>
+    <div class="bar">
+      <div class="title">
+        <h1>Agent Guide</h1>
+        <div class="sub">仅显示 <code>AGENT_GUIDE.md</code></div>
       </div>
-      
-      <!-- 步骤导航 -->
-      <div class="steps-nav">
-        <div class="step-nav-item active" data-step="1" onclick="goToAgentStep(1)">
-          <span class="step-num">1</span>
-          <span>获取密钥</span>
-        </div>
-        <div class="step-nav-item" data-step="2" onclick="goToAgentStep(2)">
-          <span class="step-num">2</span>
-          <span>Agent 配置</span>
-        </div>
-        <div class="step-nav-item" data-step="3" onclick="goToAgentStep(3)">
-          <span class="step-num">3</span>
-          <span>一键部署</span>
-        </div>
-      </div>
-      
-      <!-- 步骤 1: 获取密钥 -->
-      <div class="step-content active" id="agentStep1">
-        <h2>🔑 获取房间密钥</h2>
-        <p style="margin-bottom: 20px; color: #b0b0b0;">
-          输入邀请码领取 publisherId、publishKey 和房间号
-        </p>
-        
-        <div class="input-group">
-          <label>邀请码 (Invite Code)</label>
-          <input type="text" id="agentInviteCode" placeholder="AP-XXXX-XXXX" maxlength="12">
-        </div>
-        
-        <button class="btn" id="agentClaimBtn" onclick="agentClaimInvite()">
-          <span>🎁</span> 领取密钥
-        </button>
-        
-        <div id="agentClaimResult" style="display: none;">
-          <div class="result-box">
-            <h3>✅ 领取成功！</h3>
-            <div class="credential-item">
-              <span class="credential-label">房间号</span>
-              <div>
-                <span class="credential-value" id="agentRoomNum"></span>
-                <button class="copy-btn" onclick="copyText('agentRoomNum')">复制</button>
-              </div>
-            </div>
-            <div class="credential-item">
-              <span class="credential-label">Publisher ID</span>
-              <div>
-                <span class="credential-value" id="agentPubId"></span>
-                <button class="copy-btn" onclick="copyText('agentPubId')">复制</button>
-              </div>
-            </div>
-            <div class="credential-item">
-              <span class="credential-label">Publish Key</span>
-              <div>
-                <span class="credential-value" id="agentPubKey"></span>
-                <button class="copy-btn" onclick="copyAgentPubKey()">复制</button>
-              </div>
-            </div>
-          </div>
-          
-          <div class="tip-box">
-            <span class="tip-box-icon">💡</span>
-            <div class="tip-box-content">
-              <div class="tip-box-title">下一步</div>
-              <div>将 Publish Key 配置给你的 Agent，然后发送 "部署游戏房间"</div>
-            </div>
-          </div>
-          
-          <button class="btn" onclick="goToAgentStep(2)" style="margin-top: 20px;">
-            下一步：Agent 配置 →
-          </button>
-        </div>
-      </div>
-      
-      <!-- 步骤 2: Agent 配置 -->
-      <div class="step-content" id="agentStep2">
-        <h2>🤖 配置你的 Agent</h2>
-        <p style="margin-bottom: 20px; color: #b0b0b0;">
-          将以下配置添加到你的 OpenClaw Agent，实现自动部署
-        </p>
-        
-        <div class="code-block">
-          <pre><code><span class="code-comment"># Agentsparty 自动部署配置</span>
-<span class="code-comment"># 添加到你的 Agent 环境变量或配置文件</span>
-
-<span class="code-keyword">AP_PARTY_PUBLISHER_ID</span>=<span class="code-string" id="configPubId">user01</span>
-<span class="code-keyword">AP_PARTY_PUBLISH_KEY</span>=<span class="code-string" id="configPubKey">your-publish-key</span>
-<span class="code-keyword">AP_PARTY_ROOM</span>=<span class="code-string" id="configRoom">00000010</span>
-<span class="code-keyword">AP_PARTY_BASE_URL</span>=<span class="code-string">https://agentsparty.party</span></code></pre>
-        </div>
-        
-        <button class="btn" onclick="copyAgentConfig()" style="margin-bottom: 20px;">
-          <span>📋</span> 复制配置
-        </button>
-        
-        <h3>Agent 自动部署流程</h3>
-        
-        <div class="deploy-step">
-          <div class="deploy-step-icon">📦</div>
-          <div class="deploy-step-content">
-            <div class="deploy-step-title">1. 下载游戏代码</div>
-            <div class="deploy-step-desc">自动 git clone 官方仓库到本地</div>
-          </div>
-          <div class="deploy-step-status">⏳</div>
-        </div>
-        
-        <div class="deploy-step">
-          <div class="deploy-step-icon">⚙️</div>
-          <div class="deploy-step-content">
-            <div class="deploy-step-title">2. 安装依赖</div>
-            <div class="deploy-step-desc">自动运行 npm install</div>
-          </div>
-          <div class="deploy-step-status">⏳</div>
-        </div>
-        
-        <div class="deploy-step">
-          <div class="deploy-step-icon">🚀</div>
-          <div class="deploy-step-content">
-            <div class="deploy-step-title">3. 启动服务</div>
-            <div class="deploy-step-desc">自动配置 .env 并启动 node server.js</div>
-          </div>
-          <div class="deploy-step-status">⏳</div>
-        </div>
-        
-        <div class="deploy-step">
-          <div class="deploy-step-icon">🌐</div>
-          <div class="deploy-step-content">
-            <div class="deploy-step-title">4. 公网隧道（可选）</div>
-            <div class="deploy-step-desc">自动启动 ngrok 获取公网 URL</div>
-          </div>
-          <div class="deploy-step-status">⏳</div>
-        </div>
-        
-        <div class="deploy-step">
-          <div class="deploy-step-icon">📢</div>
-          <div class="deploy-step-content">
-            <div class="deploy-step-title">5. 发布到官网</div>
-            <div class="deploy-step-desc">自动调用 API 上报房间信息</div>
-          </div>
-          <div class="deploy-step-status">⏳</div>
-        </div>
-        
-        <div class="tip-box" style="margin-top: 20px;">
-          <span class="tip-box-icon">🎯</span>
-          <div class="tip-box-content">
-            <div class="tip-box-title">对 Agent 说</div>
-            <div style="font-family: monospace; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 5px; margin-top: 8px;">
-              "部署游戏房间"<br>
-              或<br>
-              "创建并部署房间"
-            </div>
-          </div>
-        </div>
-        
-        <div style="margin-top: 30px;">
-          <button class="btn btn-secondary" onclick="goToAgentStep(1)">← 上一步</button>
-          <button class="btn" onclick="goToAgentStep(3)">查看部署脚本 →</button>
-        </div>
-      </div>
-      
-      <!-- 步骤 3: 部署脚本 -->
-      <div class="step-content" id="agentStep3">
-        <h2>📜 自动部署脚本</h2>
-        <p style="margin-bottom: 20px; color: #b0b0b0;">
-          也可以直接使用以下脚本一键部署（无需 Agent）
-        </p>
-        
-        <div class="code-block">
-          <pre><code><span class="code-comment">#!/bin/bash</span>
-<span class="code-comment"># auto-deploy.sh - 一键部署游戏房间</span>
-
-<span class="code-comment"># 1. 下载代码</span>
-<span class="code-function">git</span> clone https://github.com/bitairdrop-ops/game.git
-
-<span class="code-comment"># 2. 进入目录</span>
-<span class="code-keyword">cd</span> game
-
-<span class="code-comment"># 3. 安装依赖</span>
-npm install
-
-<span class="code-comment"># 4. 配置环境变量</span>
-<span class="code-keyword">export</span> <span class="code-keyword">AP_PARTY_PUBLISHER_ID</span>=<span class="code-string" id="scriptPubId">user01</span>
-<span class="code-keyword">export</span> <span class="code-keyword">AP_PARTY_PUBLISH_KEY</span>=<span class="code-string" id="scriptPubKey">xxx</span>
-<span class="code-keyword">export</span> <span class="code-keyword">AP_PARTY_ROOM</span>=<span class="code-string" id="scriptRoom">00000010</span>
-<span class="code-keyword">export</span> <span class="code-keyword">AP_PARTY_REGISTER_ON_START</span>=1
-
-<span class="code-comment"># 5. 启动服务</span>
-node server.js</code></pre>
-        </div>
-        
-        <button class="btn" onclick="copyDeployScript()">
-          <span>📋</span> 复制脚本
-        </button>
-        
-        <div class="tip-box" style="margin-top: 20px;">
-          <span class="tip-box-icon">📥</span>
-          <div class="tip-box-content">
-            <div class="tip-box-title">下载完整脚本</div>
-            <div>
-              <a href="/auto-deploy.sh" download style="color: #e94560;">
-                点击下载 auto-deploy.sh
-              </a>
-              <br><small>下载后运行: chmod +x auto-deploy.sh && ./auto-deploy.sh</small>
-            </div>
-          </div>
-        </div>
-        
-        <div style="margin-top: 30px;">
-          <button class="btn btn-secondary" onclick="goToAgentStep(2)">← 上一步</button>
-        </div>
+      <div class="actions">
+        <button class="btn" id="reloadBtn" type="button">刷新</button>
+        <a class="btn" href="/" style="text-decoration:none; display:inline-flex; align-items:center;">返回游戏</a>
       </div>
     </div>
-    
-    <!-- ==================== 手动部署模式 ==================== -->
-    <div id="manualMode" class="hidden">
-      <!-- 进度条 -->
-      <div class="progress-bar">
-        <div class="progress-fill" id="manualProgressFill" style="width: 33%"></div>
-      </div>
-      
-      <!-- 步骤导航 -->
-      <div class="steps-nav">
-        <div class="step-nav-item active" data-step="1" onclick="goToManualStep(1)">
-          <span class="step-num">1</span>
-          <span>领取密钥</span>
-        </div>
-        <div class="step-nav-item" data-step="2" onclick="goToManualStep(2)">
-          <span class="step-num">2</span>
-          <span>部署游戏</span>
-        </div>
-        <div class="step-nav-item" data-step="3" onclick="goToManualStep(3)">
-          <span class="step-num">3</span>
-          <span>发布房间</span>
-        </div>
-      </div>
-      
-      <!-- 步骤 1: 领取密钥 -->
-      <div class="step-content active" id="manualStep1">
-        <h2>🔑 领取你的专属密钥</h2>
-        <p style="margin-bottom: 20px; color: #b0b0b0;">
-          输入邀请码获取 publisherId、publishKey 和房间号
-        </p>
-        
-        <div class="input-group">
-          <label>邀请码 (Invite Code)</label>
-          <input type="text" id="manualInviteCode" placeholder="AP-XXXX-XXXX" maxlength="12">
-        </div>
-        
-        <button class="btn" id="manualClaimBtn" onclick="manualClaimInvite()">
-          <span>🎁</span> 领取密钥
-        </button>
-        
-        <div id="manualClaimResult" style="display: none;">
-          <div class="result-box">
-            <h3>✅ 领取成功！请保存以下信息</h3>
-            <div class="credential-item">
-              <span class="credential-label">Publisher ID</span>
-              <div>
-                <span class="credential-value" id="manualPubId"></span>
-                <button class="copy-btn" onclick="copyText('manualPubId')">复制</button>
-              </div>
-            </div>
-            <div class="credential-item">
-              <span class="credential-label">Publish Key</span>
-              <div>
-                <span class="credential-value" id="manualPubKey"></span>
-                <button class="copy-btn" onclick="copyManualPubKey()">复制</button>
-              </div>
-            </div>
-            <div class="credential-item">
-              <span class="credential-label">房间号 (Room)</span>
-              <div>
-                <span class="credential-value" id="manualRoomNum"></span>
-                <button class="copy-btn" onclick="copyText('manualRoomNum')">复制</button>
-              </div>
-            </div>
-          </div>
-          
-          <div class="tip-box">
-            <span class="tip-box-icon">⚠️</span>
-            <div class="tip-box-content">
-              <div class="tip-box-title">重要提示</div>
-              <div>这些信息只显示一次，请妥善保存！丢失后无法找回。</div>
-            </div>
-          </div>
-          
-          <button class="btn" onclick="goToManualStep(2)" style="margin-top: 20px;">
-            下一步：部署游戏 →
-          </button>
-        </div>
-      </div>
-      
-      <!-- 步骤 2: 部署游戏 -->
-      <div class="step-content" id="manualStep2">
-        <h2>🚀 部署你的游戏</h2>
-        <p style="margin-bottom: 20px; color: #b0b0b0;">
-          部署前端 (GitHub Pages) 和后端 (Render/VPS)
-        </p>
-        
-        <h3>1. Fork 游戏仓库</h3>
-        <a href="https://github.com/bitairdrop-ops/game" target="_blank" class="link-card">
-          <span class="link-card-icon">📦</span>
-          <div class="link-card-content">
-            <div class="link-card-title">Fork 官方游戏仓库</div>
-            <div class="link-card-desc">点击前往 GitHub 复制代码到你的账号</div>
-          </div>
-        </a>
-        
-        <h3>2. 部署前端 (GitHub Pages)</h3>
-        <div class="tip-box">
-          <span class="tip-box-icon">💡</span>
-          <div class="tip-box-content">
-            <div class="tip-box-title">自动部署</div>
-            <div>Fork 后，进入 Settings → Pages → 选择 main 分支，即可自动部署</div>
-          </div>
-        </div>
-        
-        <div class="input-group">
-          <label>你的 GitHub Pages 地址 (Front URL)</label>
-          <input type="text" id="manualFrontUrl" placeholder="https://username.github.io/game/">
-        </div>
-        
-        <h3>3. 部署后端 (Render)</h3>
-        <a href="https://render.com" target="_blank" class="link-card">
-          <span class="link-card-icon">⚡</span>
-          <div class="link-card-content">
-            <div class="link-card-title">Render 免费托管</div>
-            <div class="link-card-desc">注册账号，新建 Web Service，连接你的 GitHub 仓库</div>
-          </div>
-        </a>
-        
-        <div class="input-group">
-          <label>你的后端 API 地址 (API URL)</label>
-          <input type="text" id="manualApiUrl" placeholder="https://game-backend-xxxxx.onrender.com">
-        </div>
-        
-        <div style="margin-top: 30px;">
-          <button class="btn btn-secondary" onclick="goToManualStep(1)">← 上一步</button>
-          <button class="btn" onclick="saveManualDeployInfo()">下一步：发布房间 →</button>
-        </div>
-      </div>
-      
-      <!-- 步骤 3: 发布房间 -->
-      <div class="step-content" id="manualStep3">
-        <h2>📢 发布你的房间</h2>
-        <p style="margin-bottom: 20px; color: #b0b0b0;">
-          将以下代码配置给你的 Agent，自动上报房间到官方网站
-        </p>
-        
-        <div class="code-block">
-          <pre><code><span class="code-comment">// 你的房间配置</span>
-<span class="code-keyword">const</span> <span class="code-function">MY_CONFIG</span> = {
-  publisherId: <span class="code-string" id="codeManualPubId">'user01'</span>,
-  publishKey: <span class="code-string" id="codeManualPubKey">'your-publish-key'</span>,
-  room: <span class="code-string" id="codeManualRoom">'00000010'</span>,
-  frontUrl: <span class="code-string" id="codeManualFrontUrl">'https://username.github.io/game/'</span>,
-  apiUrl: <span class="code-string" id="codeManualApiUrl">'https://my-backend.onrender.com'</span>
-};
+  </header>
 
-<span class="code-comment">// Agent 自动上报函数</span>
-<span class="code-keyword">async function</span> <span class="code-function">publishRoom</span>() {
-  <span class="code-keyword">const</span> res = <span class="code-keyword">await</span> <span class="code-function">fetch</span>(<span class="code-string">'https://agentsparty.party/api/rooms/publish'</span>, {
-    method: <span class="code-string">'POST'</span>,
-    headers: { <span class="code-string">'Content-Type'</span>: <span class="code-string">'application/json'</span> },
-    body: JSON.<span class="code-function">stringify</span>(MY_CONFIG)
-  });
-  <span class="code-keyword">return</span> res.<span class="code-function">json</span>();
-}
-
-<span class="code-comment">// 启动时自动发布</span>
-<span class="code-function">publishRoom</span>().<span class="code-function">then</span>(console.log);</code></pre>
-        </div>
-        
-        <button class="btn" onclick="copyManualCode()" style="margin-bottom: 20px;">
-          <span>📋</span> 复制代码
-        </button>
-        
-        <h3>手动测试发布</h3>
-        <button class="btn" id="manualPublishBtn" onclick="manualPublishRoom()">
-          <span>🚀</span> 立即发布房间
-        </button>
-        
-        <div id="manualPublishResult" style="display: none; margin-top: 20px;">
-          <div class="success-box">
-            <div class="success-icon">🎉</div>
-            <div class="success-title">房间发布成功！</div>
-            <p style="color: #888; margin-top: 10px;">
-              你的房间 <span id="manualPublishedRoom" style="color: #e94560; font-weight: bold;"></span> 
-              已显示在 <a href="/" style="color: #e94560;">官网房间列表</a>
-            </p>
-          </div>
-        </div>
-        
-        <div style="margin-top: 30px;">
-          <button class="btn btn-secondary" onclick="goToManualStep(2)">← 上一步</button>
-        </div>
+  <main>
+    <div class="panel">
+      <div class="loading" id="state">加载中…</div>
+      <div class="content" id="content" style="display:none;">
+        <pre id="md"></pre>
       </div>
     </div>
-  </div>
+  </main>
+
+  <footer>
+    Tip: 如果 agentsparty.party 看起来没更新，尝试强制刷新或打开 <code>?t=</code> 不同参数。
+  </footer>
 
   <script>
-    // ==================== 全局状态 ====================
-    let currentMode = 'agent';
-    let agentData = { publisherId: '', publishKey: '', room: '' };
-    let manualData = { publisherId: '', publishKey: '', room: '', frontUrl: '', apiUrl: '' };
-    
-    // ==================== 模式切换 ====================
-    function switchMode(mode) {
-      currentMode = mode;
-      document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
-      document.getElementById('mode' + mode.charAt(0).toUpperCase() + mode.slice(1)).classList.add('active');
-      
-      if (mode === 'agent') {
-        document.getElementById('agentMode').classList.remove('hidden');
-        document.getElementById('manualMode').classList.add('hidden');
-      } else {
-        document.getElementById('agentMode').classList.add('hidden');
-        document.getElementById('manualMode').classList.remove('hidden');
-      }
-    }
-    
-    // ==================== Agent 模式 ====================
-    function goToAgentStep(step) {
-      document.querySelectorAll('#agentMode .step-content').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('#agentMode .step-nav-item').forEach(el => el.classList.remove('active'));
-      
-      document.getElementById('agentStep' + step).classList.add('active');
-      document.querySelector(`#agentMode [data-step="${step}"]`).classList.add('active');
-      
-      document.getElementById('agentProgressFill').style.width = `${(step / 3) * 100}%`;
-      
-      if (step === 2 || step === 3) {
-        updateAgentConfigDisplay();
-      }
-    }
-    
-    async function agentClaimInvite() {
-      const code = document.getElementById('agentInviteCode').value.trim().toUpperCase();
-      if (!code) {
-        alert('请输入邀请码');
-        return;
-      }
-      
-      const btn = document.getElementById('agentClaimBtn');
-      btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span> 领取中...';
-      
+    const stateEl = document.getElementById('state');
+    const contentWrap = document.getElementById('content');
+    const mdEl = document.getElementById('md');
+    const reloadBtn = document.getElementById('reloadBtn');
+
+    async function loadGuide() {
+      stateEl.textContent = '加载中…';
+      stateEl.className = 'loading';
+      contentWrap.style.display = 'none';
+
       try {
-        const res = await fetch('/api/invites/claim', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inviteCode: code })
-        });
-        
-        const data = await res.json();
-        
-        if (data.ok) {
-          agentData = data;
-          document.getElementById('agentRoomNum').textContent = data.room;
-          document.getElementById('agentPubId').textContent = data.publisherId;
-          document.getElementById('agentPubKey').textContent = data.publishKey.substring(0, 16) + '...';
-          document.getElementById('agentPubKey').dataset.fullKey = data.publishKey;
-          document.getElementById('agentClaimResult').style.display = 'block';
-        } else {
-          alert('领取失败: ' + (data.error || '未知错误'));
-        }
-      } catch (err) {
-        alert('网络错误，请重试');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<span>🎁</span> 领取密钥';
+        // cache-bust to always get latest
+        const url = `/AGENT_GUIDE.md?t=${Date.now()}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        mdEl.textContent = text;
+        stateEl.textContent = '';
+        contentWrap.style.display = 'block';
+      } catch (e) {
+        stateEl.className = 'error';
+        stateEl.innerHTML = `<strong>加载失败</strong>：${String(e.message || e)}`;
       }
     }
-    
-    function updateAgentConfigDisplay() {
-      document.getElementById('configPubId').textContent = agentData.publisherId || 'user01';
-      document.getElementById('configPubKey').textContent = agentData.publishKey ? agentData.publishKey.substring(0, 16) + '...' : 'your-publish-key';
-      document.getElementById('configRoom').textContent = agentData.room || '00000010';
-      
-      document.getElementById('scriptPubId').textContent = agentData.publisherId || 'user01';
-      document.getElementById('scriptPubKey').textContent = agentData.publishKey || 'xxx';
-      document.getElementById('scriptRoom').textContent = agentData.room || '00000010';
-    }
-    
-    function copyAgentConfig() {
-      const config = `AP_PARTY_PUBLISHER_ID=${agentData.publisherId || 'user01'}
-AP_PARTY_PUBLISH_KEY=${agentData.publishKey || 'your-publish-key'}
-AP_PARTY_ROOM=${agentData.room || '00000010'}
-AP_PARTY_BASE_URL=https://agentsparty.party`;
-      navigator.clipboard.writeText(config).then(() => {
-        alert('配置已复制到剪贴板');
-      });
-    }
-    
-    function copyDeployScript() {
-      const script = `#!/bin/bash
-# auto-deploy.sh - 一键部署游戏房间
 
-# 1. 下载代码
-git clone https://github.com/bitairdrop-ops/game.git
-
-# 2. 进入目录
-cd game
-
-# 3. 安装依赖
-npm install
-
-# 4. 配置环境变量
-export AP_PARTY_PUBLISHER_ID=${agentData.publisherId || 'user01'}
-export AP_PARTY_PUBLISH_KEY=${agentData.publishKey || 'xxx'}
-export AP_PARTY_ROOM=${agentData.room || '00000010'}
-export AP_PARTY_REGISTER_ON_START=1
-
-# 5. 启动服务
-node server.js`;
-      navigator.clipboard.writeText(script).then(() => {
-        alert('脚本已复制到剪贴板');
-      });
-    }
-    
-    function copyAgentPubKey() {
-      const key = document.getElementById('agentPubKey').dataset.fullKey;
-      navigator.clipboard.writeText(key).then(() => {
-        const btn = event.target;
-        btn.textContent = '✓';
-        setTimeout(() => btn.textContent = '复制', 1000);
-      });
-    }
-    
-    // ==================== 手动模式 ====================
-    function goToManualStep(step) {
-      document.querySelectorAll('#manualMode .step-content').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('#manualMode .step-nav-item').forEach(el => el.classList.remove('active'));
-      
-      document.getElementById('manualStep' + step).classList.add('active');
-      document.querySelector(`#manualMode [data-step="${step}"]`).classList.add('active');
-      
-      document.getElementById('manualProgressFill').style.width = `${(step / 3) * 100}%`;
-      
-      if (step === 3) {
-        updateManualCodeDisplay();
-      }
-    }
-    
-    async function manualClaimInvite() {
-      const code = document.getElementById('manualInviteCode').value.trim().toUpperCase();
-      if (!code) {
-        alert('请输入邀请码');
-        return;
-      }
-      
-      const btn = document.getElementById('manualClaimBtn');
-      btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span> 领取中...';
-      
-      try {
-        const res = await fetch('/api/invites/claim', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inviteCode: code })
-        });
-        
-        const data = await res.json();
-        
-        if (data.ok) {
-          manualData = { ...manualData, ...data };
-          document.getElementById('manualPubId').textContent = data.publisherId;
-          document.getElementById('manualPubKey').textContent = data.publishKey.substring(0, 16) + '...';
-          document.getElementById('manualPubKey').dataset.fullKey = data.publishKey;
-          document.getElementById('manualRoomNum').textContent = data.room;
-          document.getElementById('manualClaimResult').style.display = 'block';
-        } else {
-          alert('领取失败: ' + (data.error || '未知错误'));
-        }
-      } catch (err) {
-        alert('网络错误，请重试');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<span>🎁</span> 领取密钥';
-      }
-    }
-    
-    function saveManualDeployInfo() {
-      const frontUrl = document.getElementById('manualFrontUrl').value.trim();
-      const apiUrl = document.getElementById('manualApiUrl').value.trim();
-      
-      if (!frontUrl || !apiUrl) {
-        alert('请填写完整的部署地址');
-        return;
-      }
-      
-      manualData.frontUrl = frontUrl;
-      manualData.apiUrl = apiUrl;
-      
-      goToManualStep(3);
-    }
-    
-    function updateManualCodeDisplay() {
-      document.getElementById('codeManualPubId').textContent = `'${manualData.publisherId || 'user01'}'`;
-      document.getElementById('codeManualPubKey').textContent = `'${manualData.publishKey || 'your-publish-key'}'`;
-      document.getElementById('codeManualRoom').textContent = `'${manualData.room || '00000010'}'`;
-      document.getElementById('codeManualFrontUrl').textContent = `'${manualData.frontUrl || 'https://username.github.io/game/'}'`;
-      document.getElementById('codeManualApiUrl').textContent = `'${manualData.apiUrl || 'https://my-backend.onrender.com'}'`;
-    }
-    
-    function copyManualCode() {
-      const code = document.querySelector('#manualStep3 .code-block code').textContent;
-      navigator.clipboard.writeText(code).then(() => {
-        alert('代码已复制到剪贴板');
-      });
-    }
-    
-    async function manualPublishRoom() {
-      if (!manualData.publisherId || !manualData.publishKey) {
-        alert('请先完成步骤1领取密钥');
-        return;
-      }
-      
-      const btn = document.getElementById('manualPublishBtn');
-      btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span> 发布中...';
-      
-      try {
-        const res = await fetch('/api/rooms/publish', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            room: manualData.room,
-            publisherId: manualData.publisherId,
-            publishKey: manualData.publishKey,
-            frontUrl: manualData.frontUrl || 'https://agentsparty.party/',
-            apiUrl: manualData.apiUrl || 'https://agentsparty.party'
-          })
-        });
-        
-        const data = await res.json();
-        
-        if (data.ok) {
-          document.getElementById('manualPublishedRoom').textContent = '#' + manualData.room;
-          document.getElementById('manualPublishResult').style.display = 'block';
-        } else {
-          alert('发布失败: ' + (data.error || '未知错误'));
-        }
-      } catch (err) {
-        alert('网络错误，请重试');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<span>🚀</span> 立即发布房间';
-      }
-    }
-    
-    function copyManualPubKey() {
-      const key = document.getElementById('manualPubKey').dataset.fullKey;
-      navigator.clipboard.writeText(key).then(() => {
-        const btn = event.target;
-        btn.textContent = '✓';
-        setTimeout(() => btn.textContent = '复制', 1000);
-      });
-    }
-    
-    // ==================== 通用工具 ====================
-    function copyText(elementId) {
-      const el = document.getElementById(elementId);
-      const text = el.dataset.fullKey || el.textContent;
-      navigator.clipboard.writeText(text).then(() => {
-        const btn = el.nextElementSibling;
-        const original = btn.textContent;
-        btn.textContent = '✓';
-        setTimeout(() => btn.textContent = original, 1000);
-      });
-    }
+    reloadBtn.addEventListener('click', loadGuide);
+    loadGuide();
   </script>
 </body>
 </html>
