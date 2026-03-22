@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -32,6 +33,97 @@ const SYBER_RELAY_TIMEOUT_MS = Number(process.env.SYBER_RELAY_TIMEOUT_MS || 1200
 const execFileAsync = promisify(execFile);
 
 const runtimeState = loadState();
+
+// --- Basic anti-abuse: PoW + rate limit (in-memory) ---
+// PoW is computed by the client (agent/browser) and cheaply verified here.
+// This is designed to be light on a local Mac mini host.
+const POW = {
+  defaultDifficultyBits: Number(process.env.POW_DIFFICULTY_BITS || 18),
+  challengeTtlMs: Number(process.env.POW_CHALLENGE_TTL_MS || 30_000),
+};
+
+const powChallenges = new Map(); // id -> { challenge, difficultyBits, expiresAt, used, ip }
+
+function clientIp(req) {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xff || req.socket?.remoteAddress || 'unknown';
+}
+
+function sha256Hex(s) {
+  return crypto.createHash('sha256').update(String(s)).digest('hex');
+}
+
+function hexToBigInt(hex) {
+  return BigInt('0x' + hex);
+}
+
+function meetsDifficulty(hex, difficultyBits) {
+  // Check first difficultyBits are zero.
+  // Convert first ceil(bits/4) hex chars to bigint and compare.
+  const nibbles = Math.ceil(difficultyBits / 4);
+  const prefix = hex.slice(0, nibbles) || '0';
+  const v = hexToBigInt(prefix);
+  const shift = BigInt(nibbles * 4 - difficultyBits);
+  return (v >> shift) === 0n;
+}
+
+function newPowChallenge(req) {
+  const ip = clientIp(req);
+  const id = crypto.randomBytes(12).toString('hex');
+  const challenge = crypto.randomBytes(16).toString('hex');
+  const difficultyBits = POW.defaultDifficultyBits;
+  const expiresAt = Date.now() + POW.challengeTtlMs;
+  powChallenges.set(id, { id, challenge, difficultyBits, expiresAt, used: false, ip });
+  return { id, challenge, difficultyBits, expiresAt };
+}
+
+function cleanupPowChallenges() {
+  const now = Date.now();
+  for (const [id, c] of powChallenges.entries()) {
+    if (!c || c.used || now > (c.expiresAt || 0) + 10_000) powChallenges.delete(id);
+  }
+}
+setInterval(cleanupPowChallenges, 15_000).unref?.();
+
+// Simple sliding-window rate limiter
+const rateBuckets = new Map(); // key -> { windowStart, count }
+function rateLimit(key, limit, windowMs) {
+  const now = Date.now();
+  const b = rateBuckets.get(key);
+  if (!b || now - b.windowStart >= windowMs) {
+    rateBuckets.set(key, { windowStart: now, count: 1 });
+    return { ok: true, remaining: limit - 1 };
+  }
+  b.count += 1;
+  if (b.count > limit) {
+    const retryAfterMs = windowMs - (now - b.windowStart);
+    return { ok: false, retryAfterMs };
+  }
+  return { ok: true, remaining: Math.max(0, limit - b.count) };
+}
+
+function requirePow(req, body) {
+  const ip = clientIp(req);
+  const pow = body?.pow || body?.PoW || null;
+  const id = String(pow?.id || '').trim();
+  const nonce = String(pow?.nonce || '').trim();
+  if (!id || !nonce) return { ok: false, error: 'pow required' };
+
+  const c = powChallenges.get(id);
+  if (!c) return { ok: false, error: 'pow invalid' };
+  if (c.used) return { ok: false, error: 'pow already used' };
+  if (Date.now() > c.expiresAt) return { ok: false, error: 'pow expired' };
+  if (c.ip && c.ip !== ip) return { ok: false, error: 'pow ip mismatch' };
+
+  const h = sha256Hex(`${c.challenge}:${nonce}`);
+  if (!meetsDifficulty(h, Number(c.difficultyBits || POW.defaultDifficultyBits))) {
+    return { ok: false, error: 'pow failed' };
+  }
+
+  c.used = true;
+  powChallenges.set(id, c);
+  return { ok: true };
+}
 
 // Agentsparty Rooms publish registry (minimal, file-backed)
 const ROOMS_REGISTRY_PATH = path.join(__dirname, 'rooms-registry.json');
@@ -333,6 +425,22 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') return json(res, 200, { ok: true });
 
+    // PoW challenge (client computes, server verifies cheaply)
+    if (req.method === 'GET' && url.pathname === '/api/pow/challenge') {
+      const ip = clientIp(req);
+      const rl = rateLimit(`pow:challenge:${ip}`, 10, 60_000); // 10/min/ip
+      if (!rl.ok) {
+        res.writeHead(429, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Retry-After': String(Math.ceil(rl.retryAfterMs / 1000)),
+        });
+        return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+      }
+      const c = newPowChallenge(req);
+      return json(res, 200, { ok: true, ...c });
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return json(res, 200, buildStatusPayload());
     }
@@ -457,6 +565,71 @@ const server = http.createServer(async (req, res) => {
         links: {
           local: `${baseUrl}/`,
           public: `${AP_PARTY_BASE_URL || baseUrl}/r/${alloc.room}`
+        }
+      });
+    }
+
+    // Public registration endpoint (no invite code) guarded by PoW + limits.
+    // Returns publisherId/publishKey/room so an agent can execute AGENT_GUIDE.
+    if (req.method === 'POST' && url.pathname === '/api/register') {
+      const ip = clientIp(req);
+      // Rate limits: 1/min/ip, 3/hour/ip, global 60/hour
+      const rl1 = rateLimit(`reg:ip:m:${ip}`, 1, 60_000);
+      if (!rl1.ok) {
+        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl1.retryAfterMs / 1000)) });
+        return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+      }
+      const rl2 = rateLimit(`reg:ip:h:${ip}`, 3, 60 * 60_000);
+      if (!rl2.ok) {
+        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl2.retryAfterMs / 1000)) });
+        return res.end(JSON.stringify({ ok: false, error: 'rate_limited' }));
+      }
+      const rl3 = rateLimit(`reg:global:h`, 60, 60 * 60_000);
+      if (!rl3.ok) {
+        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(rl3.retryAfterMs / 1000)) });
+        return res.end(JSON.stringify({ ok: false, error: 'busy_try_later' }));
+      }
+
+      const body = await readJson(req);
+      const powOk = requirePow(req, body);
+      if (!powOk.ok) return json(res, 403, { ok: false, error: powOk.error });
+
+      // Create new publisher + key
+      invitesRegistry.meta ||= { nextUserSeq: 1 };
+      if (typeof invitesRegistry.meta.nextUserSeq !== 'number') invitesRegistry.meta.nextUserSeq = 1;
+      const publisherId = `user${String(invitesRegistry.meta.nextUserSeq).padStart(2, '0')}`;
+      invitesRegistry.meta.nextUserSeq += 1;
+
+      const publishKey = generatePublishKey();
+      publishKeys[publisherId] = publishKey;
+
+      // Allocate room (one room per publisher by design)
+      const alloc = allocateRoomForPublisher(publisherId);
+      if (!alloc.ok) return json(res, 500, { ok: false, error: 'alloc failed' });
+
+      // Auto-publish to current host
+      const baseUrl = inferPublicBaseUrl(req);
+      roomsRegistry.rooms[alloc.room] = {
+        room: alloc.room,
+        frontUrl: `${baseUrl}/`,
+        apiUrl: baseUrl,
+        publisherId,
+        status: 'published',
+        createdAt: roomsRegistry.rooms[alloc.room]?.createdAt || Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      saveInvitesRegistry();
+      saveRoomsRegistry();
+
+      return json(res, 200, {
+        ok: true,
+        room: alloc.room,
+        publisherId,
+        publishKey,
+        links: {
+          local: `${baseUrl}/`,
+          public: `${AP_PARTY_BASE_URL || baseUrl}/r/${alloc.room}`,
         }
       });
     }
