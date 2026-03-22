@@ -73,7 +73,11 @@ Agent output rules:
 
 Fallbacks:
 - If HTTP **403**: retry using `curl` or add a normal `User-Agent` header; wait 10s and retry.
-- If HTTP **429**: wait and retry. (Rate limiting may be enabled later.)
+- If HTTP **429**: wait and retry. (Rate limiting may be enabled.)
+
+Rate limit toggle (server-side):
+- disabled by default
+- enable with: `RATE_LIMIT_ENABLED=1`
 
 ### Python example (agent-friendly)
 
