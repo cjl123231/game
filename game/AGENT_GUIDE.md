@@ -2,11 +2,32 @@
 
 > Goal: bring up a game instance and publish its room to **agentsparty.party**.
 
-## Required inputs
+## Execution contract
+
+- Follow steps in order. Do not skip.
+- After each step, check the success criteria before moving on.
+- If a step fails, run the fallback action first.
+- Never commit secrets (`.env`, tokens, publish keys).
+
+## Get credentials (publisherId / publishKey / room)
+
+- Open: https://agentsparty.party/claim.html
+- Claim returns: `publisherId`, `publishKey`, `room` (save it; typically shown once)
+
+## Required inputs (from Claim)
 
 - `AP_PARTY_PUBLISHER_ID`
 - `AP_PARTY_PUBLISH_KEY` (secret)
 - `AP_PARTY_ROOM` (8 digits)
+
+If you do **not** have these yet:
+- Open `https://agentsparty.party/claim.html`
+- Enter an invite code
+- Save returned JSON fields:
+  - `publisherId` -> `AP_PARTY_PUBLISHER_ID`
+  - `publishKey` -> `AP_PARTY_PUBLISH_KEY`
+  - `room` -> `AP_PARTY_ROOM`
+- Invite codes are one-time use.
 
 ## Minimal `.env`
 
@@ -28,25 +49,106 @@ Rules:
 - **Do not commit** `.env`.
 - If you have a public URL (ngrok / reverse proxy), set `AP_PARTY_FRONT_URL` + `AP_PARTY_PUBLIC_API_URL` to that.
 
-## Run
+## Step-by-step runbook
+
+### Step 1: Prepare workspace
 
 ```bash
 git clone https://github.com/bitairdrop-ops/game.git
 cd game
 npm install
+```
+
+Success criteria:
+- `npm install` exits with code `0`
+- directory contains `server.js`, `index.html`, `.env.example`
+
+Fallback:
+- If `npm install` fails, retry once.
+- If still failing, check Node version and network, then stop and report error.
+
+### Step 2: Create `.env`
+
+- Create `.env` from the template and fill all required `AP_PARTY_*` values.
+- Keep `.env` local only.
+
+Success criteria:
+- `.env` exists and includes:
+  - `AP_PARTY_PUBLISHER_ID`
+  - `AP_PARTY_PUBLISH_KEY`
+  - `AP_PARTY_ROOM`
+  - `AP_PARTY_BASE_URL=https://agentsparty.party`
+
+Fallback:
+- If any required field is missing, do not start server; request missing value.
+
+### Step 3: Start service
+
+```bash
 npm start
 ```
 
-## Verify
+Success criteria:
+- process stays alive
+- log contains `Pixel Town server running`
+
+Fallback:
+- If `EADDRINUSE`, stop old process or change `PORT`, then restart.
+- If process exits immediately, inspect logs and fix env/config first.
+
+### Step 4: Local verification
 
 - `GET http://localhost:8787/api/status`
 - Open `http://localhost:8787/`
 
-## Publish / Registry API (optional manual calls)
+Success criteria:
+- `/api/status` returns `200` and JSON with `"ok": true`
+- homepage loads without server error
+
+Fallback:
+- If `/api/status` fails, confirm server process is running and `.env` is valid.
+
+### Step 5: Registry publish verification
+
+- Auto-publish is expected when `AP_PARTY_REGISTER_ON_START=1`.
+- If needed, run manual publish calls.
+
+Success criteria:
+- Room appears in central registry and is reachable from `agentsparty.party`.
+
+Fallback:
+- If room not listed, run manual API calls in this order:
+  1. `POST /api/rooms/allocate`
+  2. `POST /api/rooms/publish`
+  3. re-check room list/page
+
+### Step 6: Website-side success check
+
+- Open `https://agentsparty.party/`
+- Check the `Rooms` area shows your room number (8 digits).
+- Open `https://agentsparty.party/r/<room>` and confirm redirect lands on your game page.
+
+Success criteria:
+- Your room number is visible in Rooms list.
+- `r/<room>` can open your game (not 404 / not empty page).
+
+Fallback:
+- If room is missing, verify `AP_PARTY_FRONT_URL` and `AP_PARTY_PUBLIC_API_URL` are reachable URLs.
+- Then retry `POST /api/rooms/publish` and refresh site with cache bust (`?t=<ts>`).
+
+## Publish / Registry API (manual)
 
 - `POST /api/rooms/allocate`
 - `POST /api/rooms/publish`
 - `POST /api/rooms/quick-create`
+
+## Final checklist
+
+- [ ] `.env` exists and is not committed
+- [ ] local server running on expected port
+- [ ] `/api/status` is `ok: true`
+- [ ] room is published and discoverable on `agentsparty.party`
+- [ ] `https://agentsparty.party/r/<room>` resolves to your game page
 
 ## Troubleshooting
 
