@@ -255,8 +255,48 @@ function update() {
   }
 }
 
+// Kenney Tiny Town (CC0) tiles — used when available
+const KENNEY = {
+  tileSize: 16,
+  // minimal set we need for this prototype
+  tiles: {
+    grass: 'assets/kenney-tiny-town/Tiles/tile_0001.png',
+    sand: 'assets/kenney-tiny-town/Tiles/tile_0012.png',
+    stone: 'assets/kenney-tiny-town/Tiles/tile_0048.png',
+    tree: 'assets/kenney-tiny-town/Tiles/tile_0030.png',
+  },
+  images: {},
+  ready: false,
+};
+
+function loadKenneyTiles() {
+  const entries = Object.entries(KENNEY.tiles);
+  let loaded = 0;
+  if (!entries.length) return;
+
+  for (const [key, src] of entries) {
+    const img = new Image();
+    img.onload = () => {
+      loaded += 1;
+      if (loaded >= entries.length) KENNEY.ready = true;
+    };
+    img.onerror = () => { loaded += 1; };
+    img.src = src;
+    KENNEY.images[key] = img;
+  }
+}
+
+loadKenneyTiles();
+
+function drawKenneyTile(img, px, py) {
+  if (!img || !img.complete || img.naturalWidth === 0) return false;
+  // render crisp pixel art
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, px, py, tileSize, tileSize);
+  return true;
+}
+
 function hash2(x, y) {
-  // tiny deterministic noise (0..1)
   const n = (x * 374761393 + y * 668265263) ^ (x * 1274126177);
   return ((n ^ (n >>> 13)) >>> 0) / 4294967295;
 }
@@ -266,92 +306,63 @@ function drawTile(x, y, tile) {
   const py = y * tileSize;
   const n = hash2(x, y);
 
-  // Soft outline similar to Tiny Town readability
-  const outline = (c) => {
-    ctx.strokeStyle = c;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
-  };
-
+  // Base layers
   if (tile === 'G') {
-    // Grass with subtle variation
-    const gBase = n > 0.66 ? '#4aa35a' : (n > 0.33 ? '#449a54' : '#3f934f');
-    ctx.fillStyle = gBase; ctx.fillRect(px, py, tileSize, tileSize);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    if (n > 0.5) ctx.fillRect(px + 6, py + 7, 3, 3);
-    if (n < 0.35) ctx.fillRect(px + 20, py + 18, 3, 3);
-    outline('rgba(0,0,0,0.12)');
-  }
-
-  if (tile === 'W') {
-    // Rock border
-    ctx.fillStyle = '#2a2f3b'; ctx.fillRect(px, py, tileSize, tileSize);
-    ctx.fillStyle = n > 0.5 ? '#3b4252' : '#343b49';
-    ctx.fillRect(px + 4, py + 6, 10, 8);
-    ctx.fillRect(px + 16, py + 16, 10, 8);
-    outline('rgba(0,0,0,0.20)');
-  }
-
-  if (tile === 'T') {
-    // Tree on grass
+    if (drawKenneyTile(KENNEY.images.grass, px, py)) return;
     ctx.fillStyle = '#449a54'; ctx.fillRect(px, py, tileSize, tileSize);
-    // canopy
-    ctx.fillStyle = '#1f6a35';
-    ctx.fillRect(px + 6, py + 5, 20, 16);
-    ctx.fillStyle = '#2a8a45';
-    ctx.fillRect(px + 8, py + 7, 16, 12);
-    // trunk
-    ctx.fillStyle = '#7a5a3a';
-    ctx.fillRect(px + 14, py + 20, 4, 10);
-    ctx.fillStyle = 'rgba(0,0,0,0.12)';
-    ctx.fillRect(px + 6, py + 21, 20, 2);
-    outline('rgba(0,0,0,0.12)');
+    return;
   }
 
   if (tile === 'P') {
-    // Path (sand)
+    if (drawKenneyTile(KENNEY.images.sand, px, py)) return;
     ctx.fillStyle = '#d9c29a'; ctx.fillRect(px, py, tileSize, tileSize);
-    ctx.fillStyle = 'rgba(0,0,0,0.08)';
-    if (n > 0.55) ctx.fillRect(px + 8, py + 12, 6, 4);
-    if (n < 0.25) ctx.fillRect(px + 18, py + 18, 6, 4);
-    outline('rgba(0,0,0,0.10)');
+    return;
   }
 
   if (tile === 'R') {
-    // Road (stone)
+    if (drawKenneyTile(KENNEY.images.stone, px, py)) return;
     ctx.fillStyle = '#9aa3b2'; ctx.fillRect(px, py, tileSize, tileSize);
-    ctx.fillStyle = 'rgba(255,255,255,0.20)';
-    ctx.fillRect(px + 6, py + 7, 8, 6);
-    ctx.fillRect(px + 18, py + 18, 8, 6);
-    outline('rgba(0,0,0,0.12)');
+    return;
+  }
+
+  if (tile === 'W') {
+    // Border: use stone if available
+    if (drawKenneyTile(KENNEY.images.stone, px, py)) return;
+    ctx.fillStyle = '#2a2f3b'; ctx.fillRect(px, py, tileSize, tileSize);
+    return;
+  }
+
+  // Composite tiles (grass base + overlay)
+  if (tile === 'T') {
+    // grass base
+    if (!drawKenneyTile(KENNEY.images.grass, px, py)) {
+      ctx.fillStyle = '#449a54'; ctx.fillRect(px, py, tileSize, tileSize);
+    }
+    // overlay tree
+    if (!drawKenneyTile(KENNEY.images.tree, px, py)) {
+      // fallback mini tree
+      ctx.fillStyle = '#1f6a35'; ctx.fillRect(px + 6, py + 6, 20, 16);
+      ctx.fillStyle = '#7a5a3a'; ctx.fillRect(px + 14, py + 20, 4, 10);
+    }
+    return;
   }
 
   if (tile === 'H') {
-    // House (on grass)
-    ctx.fillStyle = '#449a54'; ctx.fillRect(px, py, tileSize, tileSize);
-    // roof
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(px + 4, py + 8, 24, 10);
-    ctx.fillStyle = '#c2410c';
-    ctx.fillRect(px + 6, py + 6, 20, 4);
-    // body
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(px + 6, py + 18, 20, 12);
-    // door + window
-    ctx.fillStyle = '#7c3f15';
-    ctx.fillRect(px + 14, py + 22, 4, 8);
-    ctx.fillStyle = '#60a5fa';
-    ctx.fillRect(px + 9, py + 22, 4, 4);
-    outline('rgba(0,0,0,0.12)');
+    // Keep a simple procedural house (we didn't wire multi-tile Kenney houses yet)
+    if (!drawKenneyTile(KENNEY.images.grass, px, py)) ctx.fillStyle = '#449a54', ctx.fillRect(px, py, tileSize, tileSize);
+    ctx.fillStyle = '#b45309'; ctx.fillRect(px + 4, py + 8, 24, 10);
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(px + 6, py + 18, 20, 12);
+    ctx.fillStyle = '#7c3f15'; ctx.fillRect(px + 14, py + 22, 4, 8);
+    return;
   }
 
   if (tile === 'F') {
-    // Water/fountain
-    ctx.fillStyle = '#449a54'; ctx.fillRect(px, py, tileSize, tileSize);
+    // Fountain/water fallback
+    if (!drawKenneyTile(KENNEY.images.grass, px, py)) ctx.fillStyle = '#449a54', ctx.fillRect(px, py, tileSize, tileSize);
     ctx.fillStyle = '#2b6cb0'; ctx.fillRect(px + 7, py + 7, 18, 18);
     ctx.fillStyle = '#63b3ed'; ctx.fillRect(px + 10, py + 10, 6, 6);
-    ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillRect(px + 12, py + 12, 3, 3);
-    outline('rgba(0,0,0,0.12)');
+    if (n > 0.5) ctx.fillStyle = 'rgba(255,255,255,0.30)', ctx.fillRect(px + 12, py + 12, 3, 3);
+    return;
   }
 }
 
