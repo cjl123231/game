@@ -4,3 +4,5 @@ node_modules/
 server.log
 autosync.log
 .autosync.pid
+.healthcheck.pid
+healthcheck.log
